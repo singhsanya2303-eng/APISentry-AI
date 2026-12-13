@@ -8,6 +8,7 @@ applied once to `feature/apisentry-v1.8-integration`. The patch was found as
 
 - Patch base: `b556ab7312b95f60c7dfd0f0394ededb5b05486c`
 - Branch: `feature/apisentry-v1.8-integration`
+- Integration commit: `e1eb1adaae29836daab6f692e18f18ce624acf2a`
 - Upstream `master` at fetch: `b556ab7312b95f60c7dfd0f0394ededb5b05486c`
 - Pre-integration report commit: `74d4f0d9c0252e76001826324a6663b2605fdc02`
 
