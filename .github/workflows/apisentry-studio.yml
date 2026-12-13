@@ -1,0 +1,43 @@
+name: APISentry Studio checks
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'studio/**'
+      - '.github/workflows/apisentry-studio.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m pip install -r requirements-test.txt playwright==1.62.0
+      - run: python -m pip install --no-index --no-deps sdk/apisentry_local_capture-1.8.0-py3-none-any.whl
+      - run: python -I -c "import studio_capture as sdk; assert callable(sdk.install) and callable(sdk.record_access)"
+      - run: python verify.py --ui
+      - run: npm ci --no-audit --no-fund
+        working-directory: studio/ui
+      - run: npm run lint
+        working-directory: studio/ui
+      - run: npm run build
+        working-directory: studio/ui
+      - run: python build_preview.py
+      - run: python -m playwright install chromium
+      - run: python browser_smoke.py

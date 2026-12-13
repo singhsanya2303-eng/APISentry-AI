@@ -156,7 +156,8 @@ def _fetch_traffic_records(
 
     while len(all_logs) < max_records:
         remaining_budget = max_records - len(all_logs)
-        current_limit = min(fetch_batch_size, remaining_budget)
+        # Keep the SQL OFFSET stable for a short final batch.
+        current_limit = fetch_batch_size
 
         batch = get_traffic_logs(
             method=method,
@@ -173,7 +174,7 @@ def _fetch_traffic_records(
         if not batch:
             break
 
-        all_logs.extend(batch)
+        all_logs.extend(batch[:remaining_budget])
 
         # If fewer records returned than requested, we've reached the end of available data
         if len(batch) < current_limit:
@@ -197,7 +198,8 @@ def analyze_traffic_for_rate_anomaly(
     fetch_full_window: bool = True,
     detector_config: Optional[RateAnomalyDetectorConfig] = None,
     headers_map: Optional[Dict[str, Dict[str, str]]] = None,
-    db: Optional[Session] = None
+    db: Optional[Session] = None,
+    *, window_records=None,
 ) -> RateAnomalyDetectionResult:
     """
     End-to-end service integration workflow for rate anomaly & abuse analysis.
@@ -212,7 +214,7 @@ def analyze_traffic_for_rate_anomaly(
     headers_map = headers_map or {}
 
     try:
-        logs = _fetch_traffic_records(
+        logs = window_records if window_records is not None else _fetch_traffic_records(
             method=method,
             path=path,
             status_code=status_code,

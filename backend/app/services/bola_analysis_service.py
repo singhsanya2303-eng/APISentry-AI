@@ -50,8 +50,8 @@ def analyze_traffic_for_bola(
             db=db
         )
     except Exception as exc:
-        logger.error("Failed to query traffic logs for BOLA analysis: %s", exc)
-        raise RuntimeError(f"Database query failure during BOLA analysis: {exc}") from exc
+        logger.error("BOLA query failed (%s)", type(exc).__name__)
+        raise RuntimeError("Database query failure during BOLA analysis") from exc
 
     if not logs:
         return BolaDetectionResult(
@@ -62,6 +62,7 @@ def analyze_traffic_for_bola(
         )
 
     events: List[ResourceAccessEvent] = []
+    unverified_count = 0
     for log in logs:
         try:
             if not log or not getattr(log, "request_id", None) or not getattr(log, "path", None):
@@ -70,13 +71,22 @@ def analyze_traffic_for_bola(
 
             headers = headers_map.get(log.request_id)
             event = extract_from_traffic_log(log, headers=headers)
+            if event.actor_id and not (getattr(log, "actor_id", None) or "").strip():
+                unverified_count += 1
             events.append(event)
         except Exception as exc:
-            logger.warning("Skipping malformed traffic log entry (request_id=%s): %s", getattr(log, "request_id", "unknown"), exc)
+            logger.warning("Skipping malformed traffic log (%s)", type(exc).__name__)
             continue
 
     detector = BolaDetector(config=detector_config)
-    return detector.analyze_events(events)
+    result = detector.analyze_events(events)
+    result.explanation += f" Scope: traffic page {page} only."
+    if unverified_count:
+        result.explanation += (
+            f" {unverified_count} event(s) used unverified actor labels."
+            " Use /window for stored identities only."
+        )
+    return result
 
 
 def analyze_events_directly(
