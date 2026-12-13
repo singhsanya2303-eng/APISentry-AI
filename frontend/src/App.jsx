@@ -48,7 +48,8 @@ import {
 import { isPublicRegistrationAvailable } from "./services/registrationPolicy";
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
-import SecurityOverview from "./components/SecurityOverview";
+import SecurityReview from "./components/SecurityReview";
+
 import ViewerLanding from "./components/ViewerLanding";
 import {
   EmptyState,
@@ -58,6 +59,7 @@ import {
 } from "./components/ui";
 import "./App.css";
 
+const SecurityOverview = lazy(() => import("./components/SecurityOverview"));
 const AnalysisPanel = lazy(() => import("./components/AnalysisPanel"));
 const HttpPayloadClassifier = lazy(() =>
   import("./components/HttpPayloadClassifier")
@@ -394,6 +396,7 @@ function App() {
     function handleUnauthorized(event) {
       cancelReadinessPolling();
       clearAccessToken();
+      setAnalysisResults({});
       setCurrentUser(null);
       setAuthStatus("anonymous");
       setAuthError(
@@ -691,7 +694,7 @@ function App() {
                     ? "Backend is reachable. Latest Traffic Trend analysis is loaded in this session."
                     : hasAnyResult
                       ? `Backend is reachable. ${Object.keys(analysisResults).length} analysis module(s) run in this session.`
-                      : "Backend is reachable. Run a detection module to load analysis data."
+                      : "Backend is reachable. Run all checks or choose an individual module."
                   : healthError && apiStatus !== "checking"
                     ? healthError
                     : statusCopy.message}
@@ -699,6 +702,17 @@ function App() {
             </div>
             <span className="banner-tag">{statusCopy.tag}</span>
           </section>
+
+          {canUseBotAnalysis && (
+            <div hidden={activeModule !== "Overview"}>
+              <SecurityReview
+                key={currentUser.actor_id || currentUser.username}
+                online={apiStatus === BACKEND_STATES.ONLINE}
+                onResults={setAnalysisResults}
+                onOpen={setActiveModule}
+              />
+            </div>
+          )}
 
           {isRestrictedViewer &&
           (activeModule === "Overview" || activeModule === "Service Status") ? (
@@ -712,22 +726,24 @@ function App() {
               onRefreshHealth={() => checkHealth({ manual: true })}
             />
           ) : activeModule === "Overview" ? (
-            <SecurityOverview
-              apiStatus={apiStatus}
-              health={health}
-              lastChecked={lastChecked}
-              analysisResults={analysisResults}
-              trafficResult={trafficResult}
-              trafficPredictions={trafficPredictions}
-              trafficChartData={trafficChartData}
-              allRecentSignals={allRecentSignals}
-              visibleModules={visibleModules}
-              hasAnyResult={hasAnyResult}
-              apiBase={API_BASE}
-              loading={loading}
-              onRefreshHealth={() => checkHealth({ manual: true })}
-              onSelectModule={setActiveModule}
-            />
+            <Suspense fallback={<div className="panel">Loading overview…</div>}>
+              <SecurityOverview
+                apiStatus={apiStatus}
+                health={health}
+                lastChecked={lastChecked}
+                analysisResults={analysisResults}
+                trafficResult={trafficResult}
+                trafficPredictions={trafficPredictions}
+                trafficChartData={trafficChartData}
+                allRecentSignals={allRecentSignals}
+                visibleModules={visibleModules}
+                hasAnyResult={hasAnyResult}
+                apiBase={API_BASE}
+                loading={loading}
+                onRefreshHealth={() => checkHealth({ manual: true })}
+                onSelectModule={setActiveModule}
+              />
+            </Suspense>
           ) : activeModule === "User Administration" ? (
             <AdminPanel
               users={adminUsers}

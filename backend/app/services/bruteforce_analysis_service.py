@@ -119,7 +119,8 @@ def analyze_traffic_for_bruteforce(
     page_size: int = 200,
     detector_config: Optional[BruteForceDetectorConfig] = None,
     headers_map: Optional[Dict[str, Dict[str, str]]] = None,
-    db: Optional[Session] = None
+    db: Optional[Session] = None,
+    *, window_records=None,
 ) -> BruteForceDetectionResult:
     """
     End-to-end service integration workflow for brute-force detection analysis.
@@ -134,7 +135,7 @@ def analyze_traffic_for_bruteforce(
     headers_map = headers_map or {}
 
     try:
-        logs = get_traffic_logs(
+        logs = window_records if window_records is not None else get_traffic_logs(
             method=method,
             path=path,
             status_code=status_code,

@@ -102,10 +102,7 @@ class BolaDetector:
 
             # Distinct object IDs accessed
             raw_ids = [e.primary_resource.resource_id for e in sorted_group if e.primary_resource]
-            distinct_ids = []
-            for oid in raw_ids:
-                if oid not in distinct_ids:
-                    distinct_ids.append(oid)
+            distinct_ids = list(dict.fromkeys(raw_ids))
 
             distinct_count = len(distinct_ids)
 

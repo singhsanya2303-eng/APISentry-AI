@@ -280,8 +280,8 @@ export default function SecurityOverview({
         ) : (
           <div className="incidents-empty" role="status">
             <ShieldCheck size={21} aria-hidden="true" />
-            <strong>{hasAnyResult ? "No anomaly signals flagged in completed analyses" : "No analysis loaded yet"}</strong>
-            <p>{hasAnyResult ? "Completed modules returned clean baseline verdicts." : "Run any analysis module to populate this section from backend results."}</p>
+            <strong>{hasAnyResult ? "No signals in this preview" : "No analysis loaded yet"}</strong>
+            <p>{hasAnyResult ? "Check individual results for missing data, coverage limits and model-specific findings." : "Run any analysis module to populate this section from backend results."}</p>
           </div>
         )}
         <div className="panel-footnote">

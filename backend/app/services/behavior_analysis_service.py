@@ -504,6 +504,7 @@ def analyze_traffic_for_behavior_risk(
     headers_map: Optional[Dict[str, Dict[str, str]]] = None,
     signals_map: Optional[Dict[str, Dict[str, str]]] = None,
     db: Optional[Session] = None,
+    *, window_records=None,
 ) -> BehaviorRiskAnalysisResponse:
     """
     End-to-end service integration workflow for behavioral analysis and deterministic risk scoring.
@@ -526,7 +527,7 @@ def analyze_traffic_for_behavior_risk(
     signals_map = signals_map if signals_map is not None else {}
 
     try:
-        logs = get_traffic_logs(
+        logs = window_records if window_records is not None else get_traffic_logs(
             method=method,
             path=path,
             status_code=status_code,
