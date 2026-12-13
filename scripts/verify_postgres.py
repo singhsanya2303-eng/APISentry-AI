@@ -38,6 +38,11 @@ def verify(env, host, port, password):
     )
     with psycopg.connect(dbname="postgres", **options) as admin:
         print("Disposable PostgreSQL", admin.info.server_version, flush=True)
+        if "--load" in sys.argv:
+            require(
+                160000 <= admin.info.server_version < 170000,
+                "The isolated load check requires PostgreSQL 16",
+            )
         admin.execute("CREATE DATABASE empty_trial")
         admin.execute("CREATE DATABASE apisentry_gateb_retry")
 
