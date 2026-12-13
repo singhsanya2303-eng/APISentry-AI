@@ -9,6 +9,8 @@ applied once to `feature/apisentry-v1.8-integration`. The patch was found as
 - Patch base: `b556ab7312b95f60c7dfd0f0394ededb5b05486c`
 - Branch: `feature/apisentry-v1.8-integration`
 - Integration commit: `e1eb1adaae29836daab6f692e18f18ce624acf2a`
+- Verification-fix commit: `bbf788bdbce7262d5573d801e07180a7bbb27c07`
+- Pull request: [#5](https://github.com/singhsanya2303-eng/APISentry-AI/pull/5), open against `master`, not merged
 - Upstream `master` at fetch: `b556ab7312b95f60c7dfd0f0394ededb5b05486c`
 - Pre-integration report commit: `74d4f0d9c0252e76001826324a6663b2605fdc02`
 
@@ -48,8 +50,12 @@ were not staged. Model and dataset artifacts remain outside Git history.
    verifier now accepts a temporary compiled-frontend path, avoiding
    overwriting the pre-existing ignored `frontend/dist`.
 3. Added the documented 12,000-request disposable PostgreSQL load check to the
-   Linux source-check workflow. It was not executable on this Windows host;
-   the Batch 4 guide specifies running this load check on Linux.
+   Linux source-check workflow.
+4. The first green hosted source run used PostgreSQL 18.7 from the runner's
+   default `pg_config`, not the PostgreSQL 16 version required by Batch 1.
+   Pinned CI to the official PostgreSQL 16 apt packages and added a runtime
+   major-version guard to the isolated load verifier. The rerun passed on
+   PostgreSQL 16.16.
 
 ## Dataset and frozen-artifact verification
 
@@ -76,7 +82,7 @@ clusters on Windows:
 | PostgreSQL migration/persistence through strict source verification | **PASS** — fresh upgrade to `0004_revoked_tokens`; seeded upgrade, downgrade, and re-upgrade preserved rows/indexes; 12 persistence tests passed |
 | Application and SDK bridge smoke checks | **PASS** — startup/readiness/auth and four protected windows; replay deduplication, workspace isolation, SDK decision matrix, BOLA windows and spool recovery passed |
 | PostgreSQL browser verification (`scripts/verify_postgres.py --browser`) | **PASS** — 12 persistence tests; seven browser checks; cluster, token, and payload optional gateway checks passed; compiled frontend login and coverage/export checks passed |
-| PostgreSQL version | **17.10** on Windows. Batch 1 documents PostgreSQL 16; the exact PostgreSQL 16 Linux run remains pending. |
+| PostgreSQL version | **17.10** for local Windows checks; the hosted 12,000-request load run passed on **16.16** Linux. |
 | Main frontend Node tests | **PASS** — 72 passed, 0 failed |
 | Main frontend lint and production build | **PASS** — staging origin present and no localhost API fallback; build output used a temporary directory |
 | Studio Python/UI verification (`studio/verify.py --ui`) | **PASS** — 62 Python tests and 28 JavaScript tests; launcher check passed |
@@ -93,20 +99,21 @@ synthetic classifier convergence warning.
 
 ## CI/CD results
 
-- Local Windows verification passed for the Studio workflow’s test, lint,
-  build, wheel-install, and browser-smoke steps.
-- GitHub Actions has not run yet. The workflow changes are staged locally but
-  have not been pushed.
-- `.github/workflows/apisentry-studio.yml` covers `ubuntu-latest` and
-  `windows-latest` for Studio.
-- `.github/workflows/ci-master.yml` remains Linux-only and now invokes the
-  documented isolated load check. Its hosted result is pending.
+- Verified against commit `bbf788bdbce7262d5573d801e07180a7bbb27c07`:
+  - [Source checks run #13](https://github.com/singhsanya2303-eng/APISentry-AI/actions/runs/49071372200) — **PASS** on `ubuntu-latest`. PostgreSQL installation, backend dependency check, source/migration checks, PostgreSQL 16 isolated load verification, frontend tests, lint, and production build all passed.
+  - [Studio checks run #2](https://github.com/singhsanya2303-eng/APISentry-AI/actions/runs/49071372221) — **PASS** on both `ubuntu-latest` and `windows-latest`. Studio Python/UI tests, SDK wheel install/import, frontend lint/build, synthetic preview, and browser smoke passed.
+- Hosted source-check summaries: 1,507 passed / 63 skipped / 9 warnings; 145 research passed / 10 skipped / 2 deselected by source-only mode; 12 PostgreSQL persistence tests passed; 72 frontend tests passed / 0 failed.
+- PostgreSQL 16.16 synthetic load result: 12,000 input, captured and unique records; 0 lost and 0 pending; 120.48 s; client p95 0.43 ms, scan p95 259.593 ms, visibility p95 24,508.148 ms, newest-event-age p95 1,473.786 ms.
+- The earlier run #12 was green but used PostgreSQL 18.7; the explicit version pin and guard were added before the successful PostgreSQL 16.16 rerun.
+- The optional Copilot AI review was not run because of insufficient quota. Human review is still required. PR #5 remains open and unmerged.
 
 ## Remaining blockers and human intervention
 
-- The PostgreSQL 16 Linux 12,000-request load check is not locally runnable on
-  this Windows host. It is included in Linux CI; the hosted result must be
-  reviewed after push.
-- No hosted workflow result is claimed until GitHub Actions runs.
+- No unresolved automated verification blocker is known for the checks listed
+  above. Source-only hosted CI intentionally omits the two model-dependent
+  tests when private frozen model files are absent; the local strict suite ran
+  with the authorized local dataset and all six verified artifacts.
+- A human reviewer must review the open PR; optional Copilot AI review was
+  skipped due to quota. Do not merge until that review is complete.
 - The `APISentry-1.8 (2).patch` file is intentionally left uncommitted.
 - No public deployment or production database/customer data was used.
