@@ -58,7 +58,7 @@ def locate(text):
             if not size:
                 raise AssertionError("Could not determine emulator display size")
             width,height=map(int,size.groups())
-            x=width-8
+            x=width-32
             adb("shell","input","swipe",str(x),str(height*7//8),str(x),str(height//4),"400")
             scrolls+=1
             continue
