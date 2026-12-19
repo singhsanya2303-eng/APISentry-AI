@@ -113,7 +113,7 @@ with sync_playwright() as p:
             assert answer.value.status==200
             page.wait_for_function(
                 "previous => document.querySelector('.cards .tile strong')?.textContent !== previous",
-                previous,
+                arg=previous,
             )
         with page.expect_event("dialog") as incident_alert:
             poll()
