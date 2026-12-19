@@ -50,7 +50,9 @@ def locate(text):
             any("Connect your workspace" in label for label in labels)
             or (scrolls==0 and any("APISentry" in label for label in labels))
         )
-        demo_page=text=="Security overview" and any("APISentry Overview" in label for label in labels)
+        demo_page=text=="Security overview" and any(
+            "APISentry" in label and "Overview" in label for label in labels
+        )
         if scrolls<3 and (home_page or demo_page):
             size=re.search(r"(\d+)x(\d+)",adb("shell","wm","size"))
             if not size:
