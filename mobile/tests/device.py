@@ -10,6 +10,7 @@ package="in.apisentry.studio.beta"
 def locate(text):
     deadline=time.monotonic()+90
     last_visible=[]
+    scrolled=False
     while time.monotonic()<deadline:
         try:
             adb("shell","uiautomator","dump","/sdcard/beta-screen.xml",timeout=15)
@@ -17,11 +18,12 @@ def locate(text):
         except (ET.ParseError,subprocess.CalledProcessError,subprocess.TimeoutExpired):
             time.sleep(1)
             continue
-        last_visible=[
+        labels=[
             (node.get("text","")+" "+node.get("content-desc","")).strip()[:80]
             for node in tree.iter("node")
             if node.get("text") or node.get("content-desc")
-        ][:8]
+        ]
+        last_visible=labels[:8]
         for node in tree.iter("node"):
             if (text == "Leave" and node.get("text","").lower()=="leave") or (
                 text != "Leave" and text.lower() in (node.get("text","")+" "+node.get("content-desc","")).lower()
@@ -31,6 +33,14 @@ def locate(text):
                     continue
                 a,b,c,d=map(int,bounds)
                 return str((a+c)//2),str((b+d)//2)
+        if text=="Explore offline demo" and not scrolled and any("Connect your workspace" in label for label in labels):
+            size=re.search(r"(\d+)x(\d+)",adb("shell","wm","size"))
+            if not size:
+                raise AssertionError("Could not determine emulator display size")
+            width,height=map(int,size.groups())
+            adb("shell","input","swipe",str(width//2),str(height*7//8),str(width//2),str(height//4),"400")
+            scrolled=True
+            continue
         time.sleep(1)
     raise AssertionError(f"{text}; visible nodes: {last_visible}")
 if "package:"+package in adb("shell","pm","list","packages",package).splitlines():
