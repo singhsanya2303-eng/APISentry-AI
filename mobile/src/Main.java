@@ -5,6 +5,7 @@ import android.os.*;
 import android.content.*;
 import android.graphics.Color;
 import android.view.*;
+import android.view.accessibility.AccessibilityEvent;
 import android.webkit.*;
 import android.widget.*;
 import java.io.*;
@@ -79,6 +80,9 @@ public final class Main extends Activity {
         settings.setBlockNetworkLoads(origin == null);
         view.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            @Override public void onPageFinished(WebView v, String url) {
+                if (v == web) v.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (!r.isForMainFrame() && Origin.permits(origin,r.getUrl().toString())) return null;
                 return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
