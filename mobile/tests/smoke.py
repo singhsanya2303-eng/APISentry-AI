@@ -103,24 +103,25 @@ with sync_playwright() as p:
         click("Tab alerts")
         assert dialogs.pop()==("studio.alerts","on")
         fixture["current"]["end"]=int(time.time())+30
+        fixture["current"]["count"]+=1
         fixture["incidents"].append(dict(fixture["incidents"][0],id="0123456789af",level="High",state="Open"))
         def poll():
-            scan=page.locator("section").filter(has=page.get_by_text("Traffic source",exact=True)).locator("p").first
-            previous=scan.inner_text()
+            requests=page.locator(".cards .tile").first.locator("strong")
+            previous=requests.inner_text()
             with page.expect_response("**/snapshot") as answer:
                 page.evaluate("window.dispatchEvent(new Event('studio-resume'))")
             assert answer.value.status==200
-            page.wait_for_function("""previous => {
-                const section = Array.from(document.querySelectorAll("section"))
-                    .find(item => item.querySelector("small")?.textContent === "Traffic source");
-                return section?.querySelector("p")?.textContent !== previous;
-            }""",previous)
+            page.wait_for_function(
+                "previous => document.querySelector('.cards .tile strong')?.textContent !== previous",
+                previous,
+            )
         with page.expect_event("dialog") as incident_alert:
             poll()
         assert (incident_alert.value.message,incident_alert.value.default_value)==("studio.alerts","incident")
         assert dialogs==[("studio.alerts","incident")],(dialogs,errors)
         dialogs.clear()
         fixture["current"]["end"]=int(time.time())-30
+        fixture["current"]["count"]+=1
         poll()
         assert not dialogs
         click("Tab alerts")
