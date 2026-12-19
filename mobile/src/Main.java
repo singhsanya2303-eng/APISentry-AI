@@ -5,7 +5,6 @@ import android.os.*;
 import android.content.*;
 import android.graphics.Color;
 import android.view.*;
-import android.view.accessibility.AccessibilityEvent;
 import android.webkit.*;
 import android.widget.*;
 import java.io.*;
@@ -36,6 +35,7 @@ public final class Main extends Activity {
         setContentView(root);
         CookieManager.getInstance().setAcceptCookie(false);
         alerts = new Alerts(this);
+        show("home", null);
     }
 
     private void dispose() {
@@ -80,11 +80,10 @@ public final class Main extends Activity {
         settings.setBlockNetworkLoads(origin == null);
         view.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
-            @Override public void onPageFinished(WebView v, String url) {
-                if (v == web) v.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
-            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                if (!r.isForMainFrame() && Origin.permits(origin,r.getUrl().toString())) return null;
+                String url=r.getUrl().toString();
+                if (Origin.permits(origin,url) || (r.isForMainFrame() && origin==null
+                        && url.equals("https://offline.invalid/"))) return null;
                 return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
             }
         });
@@ -204,11 +203,7 @@ public final class Main extends Activity {
     @Override protected void onStart(){
         super.onStart();
         active=true;
-        if(web!=null && session.expired(SystemClock.elapsedRealtime())) show("home",null);
-    }
-    @Override protected void onResume(){
-        super.onResume();
-        if(web==null) show("home",null);
+        if(session.expired(SystemClock.elapsedRealtime())) show("home",null);
     }
     @Override protected void onDestroy(){
         session.clear(); cancelPrompt(); timer.removeCallbacks(expiry);
