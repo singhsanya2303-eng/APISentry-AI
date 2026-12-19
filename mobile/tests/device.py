@@ -11,11 +11,12 @@ def wait_for_foreground():
     deadline=time.monotonic()+30
     last_focus=""
     while time.monotonic()<deadline:
-        windows=adb("shell","dumpsys","window","windows")
-        focus=next((line.strip() for line in windows.splitlines() if "mCurrentFocus" in line), "")
-        if package in focus:
+        windows=adb("shell","dumpsys","window")
+        focus_lines=[line.strip() for line in windows.splitlines()
+                     if "mCurrentFocus" in line or "mFocusedApp" in line]
+        if any(package in line for line in focus_lines):
             return
-        last_focus=focus
+        last_focus="; ".join(focus_lines)
         time.sleep(1)
     raise AssertionError(f"APISentry Activity did not become focused; current focus: {last_focus}")
 def locate(text):
