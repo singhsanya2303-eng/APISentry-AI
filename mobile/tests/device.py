@@ -46,7 +46,7 @@ def locate(text):
                     continue
                 a,b,c,d=map(int,bounds)
                 return str((a+c)//2),str((b+d)//2)
-        if text=="Explore offline demo" and scrolls<2 and (
+        if text=="Explore offline demo" and scrolls<3 and (
             any("Connect your workspace" in label for label in labels)
             or (scrolls==0 and any("APISentry" in label for label in labels))
         ):
@@ -54,11 +54,12 @@ def locate(text):
             if not size:
                 raise AssertionError("Could not determine emulator display size")
             width,height=map(int,size.groups())
-            adb("shell","input","swipe",str(width//2),str(height*7//8),str(width//2),str(height//4),"400")
+            x=width-8
+            adb("shell","input","swipe",str(x),str(height*7//8),str(x),str(height//4),"400")
             scrolls+=1
             continue
         time.sleep(1)
-    raise AssertionError(f"{text}; visible nodes: {last_visible}")
+    raise AssertionError(f"{text}; visible nodes: {last_visible}; scrolls: {scrolls}")
 if "package:"+package in adb("shell","pm","list","packages",package).splitlines():
     raise SystemExit("Use a clean emulator. Existing installation left untouched.")
 if "Success" not in adb("install","--no-incremental","--no-streaming",str(Path(__file__).resolve().parents[1]/"out/APISentry-Beta.apk")):
