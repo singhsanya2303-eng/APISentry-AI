@@ -24,18 +24,21 @@
 - VERIFIED: Docker TLS release/restore rehearsal passed locally with fresh temporary volumes, non-root write checks, authenticated readiness and TLS certificate verification enabled.
 - VERIFIED: disposable PostgreSQL 16 databases migrated to head; persistence suite: 12 passed; SDK bridge verified workspace isolation, replay, privacy, access decisions and history recovery.
 - BLOCKED: research suite: 145 passed, 10 skipped, 2 failed because private model bundle artifacts were absent.
-- IN PROGRESS: Android workflow now provisions command-line tools, platform 35, build tools, emulator and system image; hosted APK signing/package/emulator validation is pending the new run.
+- VERIFIED: Android CI provisions command-line tools, platform 35, build tools, emulator and system image; hosted APK signing/package checks and emulator install/launch/demo/cancel/exit passed on the current PR head.
+- VERIFIED: code commit `b3e68b30a826b5c495b0e5a5d17161f2e69fba5d` passed all nine PR checks, including Studio Linux/Windows, Android, source/PostgreSQL/Docker/frontend checks, and the automatic Cloudflare Pages check.
 
 ### Release decision
 - HOLD: `decision.json` remains the authoritative offline result.
-- No public deployment, merge to master, app-store publication or secret publication was performed.
+- No manual production deployment, merge to master, app-store publication or secret publication was initiated.
+- The existing Cloudflare Pages PR integration automatically reported success after branch updates; its preview/publishing scope is not visible in this repository and was not independently verified.
 
 ### GitHub and stability status
 - VERIFIED: feature branch is pushed and pull request [#6](https://github.com/singhsanya2303-eng/APISentry-AI/pull/6) is open.
-- IN PROGRESS: workflow fixes are implemented locally and will be checked after pushing this revision.
+- VERIFIED: fixes are pushed to `feature/batch11-integration` through `b3e68b3`; all nine PR checks for that code revision passed before this documentation-only status refresh.
 - IN PROGRESS: a 24-hour pilot process is running with private log `C:\Users\Prityush Pal\Desktop\APISentry-B34-Pilot-20261219.jsonl`.
-- IN PROGRESS: the existing pilot has continued without restart; 19 genuine observations are recorded so far, with zero lost events and matching expected error counts in the latest sample.
+- VERIFIED: the existing pilot remains on its original process and source, without restart or log mixing; its latest report has 41 genuine observations over 2,401 seconds, zero lost events, and error counts matching expectations. The report correctly remains `incomplete` until its 24-hour duration and final bound summary are present.
 - VERIFIED: Docker Desktop was started via `docker desktop start`; the local Docker 29.9.2 engine responded.
-- VERIFIED: Android failure root cause was missing SDK command-line tooling; the workflow now provisions the SDK before calling `sdkmanager`.
+- VERIFIED: Android setup initially requested the removed legacy `tools` package; the workflow now installs current command-line/platform tools and SDK packages.
+- VERIFIED: Android emulator failure was an AVD creation/lookup path mismatch; the workflow sets one explicit `ANDROID_AVD_HOME`, passes the AVD path, and checks its config before launch. The latest emulator run passed.
 - VERIFIED: Docker TLS failure was reproduced as a startup/host-port race in the test harness; dynamic loopback-only port publishing, TLS-verified readiness retries and container-log diagnostics were added. Local Docker TLS/recovery verification now passes.
 - VERIFIED: Windows first-scan failure was caused by sub-second event timestamps being excluded by an integer-truncated scan upper bound, compounded by asynchronous SDK persistence. A committed flush barrier now waits for SQLite commit, scans use a ceil-rounded exclusive boundary, and the original count/status assertion plus export privacy checks pass.
