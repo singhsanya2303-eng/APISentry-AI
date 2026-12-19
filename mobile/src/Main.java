@@ -72,9 +72,6 @@ public final class Main extends Activity {
         web = view;
         root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         view.setBackgroundColor(ink);
-        view.setFocusable(true);
-        view.setFocusableInTouchMode(true);
-        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         view.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         WebSettings settings = view.getSettings();
         settings.setAllowContentAccess(false);
