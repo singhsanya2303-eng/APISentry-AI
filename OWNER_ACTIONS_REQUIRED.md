@@ -1,6 +1,6 @@
 # Owner Actions Required
 
-Updated 2026-12-19 after verification of candidate `9fd122a`: all nine PR checks passed, as did the push-triggered Android, Studio and source workflows. The existing 24-hour pilot remains active and incomplete; the actions below still require owner-controlled artifacts, approvals, or external evidence.
+Updated 2026-12-19 after verification of candidate `3b6efd0`: all nine PR checks passed, as did the push-triggered Android, Studio and source workflows. The existing 24-hour pilot remains active and incomplete; the actions below still require owner-controlled artifacts, approvals, or external evidence.
 
 1. **OWNER REQUIRED:** Provide the missing original `APISentry-B34-Source.zip` if its separate archive verification is still required; no checksum was inferred or fabricated.
 2. **OWNER REQUIRED:** Review owner-controlled signing identity, key recovery and update/rollback acceptance before any release signing or distribution.
