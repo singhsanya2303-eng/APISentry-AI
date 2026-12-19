@@ -27,3 +27,8 @@
 ### Release decision
 - HOLD: `decision.json` remains the authoritative offline result.
 - No public deployment, merge to master, app-store publication or secret publication was performed.
+
+### GitHub and stability status
+- VERIFIED: feature branch is pushed and pull request [#6](https://github.com/singhsanya2303-eng/APISentry-AI/pull/6) is open.
+- IN PROGRESS: GitHub Actions runs were triggered for the feature branch.
+- IN PROGRESS: a 24-hour pilot process is running with private log `C:\Users\Prityush Pal\Desktop\APISentry-B34-Pilot-20261219.jsonl`.
