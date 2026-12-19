@@ -1,6 +1,6 @@
 """Exercise the launcher, SDK, local dashboard and download in a disposable home."""
 
-import json, os, threading, time
+import json, os, threading
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -49,7 +49,8 @@ def verify():
                         client.get("/orders/private-example?test=ignored").status_code
                         == 200
                     )
-                time.sleep(max(0, engine.last_attempt + 5.2 - time.time()))
+                    assert studio_capture.flush(client.app)
+                engine.last_attempt = 0
                 page.get_by_role("button", name="Scan now").click()
                 page.get_by_text("Live", exact=True).first.wait_for()
                 with page.expect_download() as download:

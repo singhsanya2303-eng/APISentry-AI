@@ -31,8 +31,8 @@ jobs:
         with:
           node-version: '24'
       - run: python -m pip install -r requirements-test.txt playwright==1.62.0
-      - run: python -m pip install --no-index --no-deps sdk/apisentry_local_capture-1.9.0-py3-none-any.whl
-      - run: python -I -c "import studio_capture as sdk, pathlib; assert pathlib.Path(sdk.__file__).read_text(encoding='utf8')==pathlib.Path('studio_capture.py').read_text(encoding='utf8'); assert callable(sdk.install) and callable(sdk.record_access)"
+      - run: python -m pip install --no-index --no-deps sdk/apisentry_local_capture-1.10.0-py3-none-any.whl
+      - run: python -I -c "import studio_capture as sdk, pathlib; assert pathlib.Path(sdk.__file__).read_text(encoding='utf8')==pathlib.Path('studio_capture.py').read_text(encoding='utf8'); assert callable(sdk.install) and callable(sdk.record_access) and callable(sdk.flush)"
       - run: python verify.py --ui
       - run: npm ci --no-audit --no-fund
         working-directory: studio/ui

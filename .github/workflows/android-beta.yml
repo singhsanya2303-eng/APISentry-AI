@@ -25,9 +25,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK and emulator packages
+        run: |
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "emulator" \
+            "system-images;android-35;google_apis;x86_64"
       - name: Compile and verify beta
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "system-images;android-35;google_apis;x86_64" "emulator"
           npm --prefix studio/ui ci
           bash mobile/build.sh
           python mobile/tests/package_check.py
@@ -42,7 +56,7 @@ jobs:
         env:
           ANDROID_SERIAL: emulator-5554
         run: |
-          echo no | avdmanager create avd -n beta -k "system-images;android-35;google_apis;x86_64"
+          printf 'no\n' | avdmanager create avd -n beta -k "system-images;android-35;google_apis;x86_64"
           sudo setfacl -m u:"$(whoami)":rw /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd beta -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader &
           pid=$!

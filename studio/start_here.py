@@ -31,7 +31,7 @@ APISentry Studio 2.0  |  Start here
         if re.fullmatch("[A-Za-z0-9_-]{1,32}", project):
             break
         print("Use 1 to 32 letters, digits, underscores or hyphens.")
-    wheel = ROOT / "sdk" / "apisentry_local_capture-1.9.0-py3-none-any.whl"
+    wheel = ROOT / "sdk" / "apisentry_local_capture-1.10.0-py3-none-any.whl"
     if not wheel.is_file():
         raise SystemExit(
             "SDK missing. Extract the complete Studio directory including sdk."

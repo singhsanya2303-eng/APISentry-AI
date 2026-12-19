@@ -411,7 +411,7 @@ class Monitor:
         if not self.lock.acquire(False):
             return False
         try:
-            end = end or int(time.time())
+            end = end if end is not None else math.ceil(time.time())
             self.last_attempt = end
             result = analyze(self.source(end), end, self.key)
             with closing(self.connect()) as db, db:

@@ -14,9 +14,12 @@ def docker(*args):
 
 @contextmanager
 def runtime(folder, tag, container, volume):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
+    if container:
+        port = 8443
+    else:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
     base = "/trial" if container else str(folder)
     cmd = [
         "hosted:create_app",
@@ -40,20 +43,24 @@ def runtime(folder, tag, container, volume):
             "--read-only",
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges",
-            "-v",
-            f"{volume}:/data",
-            "-v",
-            f"{folder}:/trial:ro",
+            "--mount",
+            f"type=volume,source={volume},target=/data",
+            "--mount",
+            f"type=bind,source={folder},target=/trial,readonly",
             "-e",
             "STUDIO_CONFIG=/trial/config.json",
             "-p",
-            f"127.0.0.1:{port}:{port}",
+            f"127.0.0.1::{port}",
             tag,
             "uvicorn",
             *cmd,
         )
         try:
-            yield port
+            mapping = docker("port", tag, f"{port}/tcp")
+            host_port = int(mapping.rsplit(":", 1)[1])
+            if not 1 <= host_port <= 65535:
+                raise RuntimeError("Docker returned an invalid mapped TLS port")
+            yield host_port
         finally:
             try:
                 docker("stop", "--time", "15", tag)
@@ -109,6 +116,20 @@ def verify(container=False):
                 for name in volumes:
                     docker("volume", "create", name)
                     created.append(name)
+                    docker(
+                        "run",
+                        "--rm",
+                        "--network=none",
+                        "--read-only",
+                        "--cap-drop=ALL",
+                        "--security-opt=no-new-privileges",
+                        "--mount",
+                        f"type=volume,source={name},target=/data",
+                        tag,
+                        "python",
+                        "-c",
+                        "from pathlib import Path; import os; assert os.geteuid()==10001; p=Path('/data/.apisentry-studio/release-check'); p.parent.mkdir(parents=True,exist_ok=True); p.write_text('ok'); p.unlink()",
+                    )
             for trial in range(2):
                 if trial:
                     if container:
@@ -148,9 +169,26 @@ def verify(container=False):
                             pass
                         except ConnectionResetError:
                             pass
+                        except ssl.SSLEOFError:
+                            pass
                         time.sleep(0.2)
                     else:
-                        raise RuntimeError("TLS service did not become ready")
+                        details = ""
+                        if container:
+                            logs = subprocess.run(
+                                ["docker", "logs", "--tail", "80", tag],
+                                cwd=ROOT,
+                                capture_output=True,
+                                text=True,
+                                check=False,
+                            )
+                            details = "\nContainer logs:\n" + (
+                                logs.stdout + logs.stderr
+                            )[-12000:]
+                        raise RuntimeError(
+                            "TLS service did not become ready after 20 seconds."
+                            + details
+                        )
                     assert get("/healthz", False) == (200, {"ok": True})
                     assert get("/readyz", False)[0] == 401
                     assert info["mode"] == "Simulation"

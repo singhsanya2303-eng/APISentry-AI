@@ -1,4 +1,4 @@
-# APISentry local capture 1.9
+# APISentry local capture 1.10
 
 Use this collector with a FastAPI application you control. Run the app and local dashboard under the same OS account on the same computer. Use a unique project name per app. No cloud account is required.
 
@@ -7,7 +7,7 @@ Use this collector with a FastAPI application you control. Run the app and local
 1. Stop older capture processes before upgrading. Preserve your local history. Remove any old copied studio_capture.py from your application's import path after backing it up, since it can shadow an installed wheel. Upgrade both collector and monitor together. The first use adds a nullable policy column to local capture storage.
 2. From the extracted studio folder, with your application's virtual environment active, run the following command.
 
-       python -m pip install ./sdk/apisentry_local_capture-1.9.0-py3-none-any.whl
+       python -m pip install ./sdk/apisentry_local_capture-1.10.0-py3-none-any.whl
 
 3. Add the following lines after creating your FastAPI app, before serving requests. Use either this helper or the earlier add_middleware method once.
 
@@ -52,3 +52,7 @@ With ASGI lifespan enabled the SDK waits up to five seconds before forwarding sh
 ## Route privacy in 1.9
 
 Upgrade the SDK and gateway together. Registered route segments outside the small common vocabulary in studio_capture.ROUTE_WORDS receive project-specific aliases. Dynamic object identifiers stay pseudonymous. Studio applies its own workspace key when grouping routes. Custom endpoints can appear with new labels after upgrading. Keep secrets out of URLs and static route names. Review the [migration and retention limits](../docs/BATCH5.md).
+
+## Deterministic capture flush in 1.10
+
+For integration tests and controlled local workflows, call `studio_capture.flush(app)` after an ASGI request and before reading the local capture database. It waits for the writer to commit all queued events ahead of the flush barrier and raises a timeout or storage error instead of silently reporting completion. Call it outside a request handler; ordinary application requests remain non-blocking.

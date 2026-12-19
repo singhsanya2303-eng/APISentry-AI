@@ -96,6 +96,21 @@ def install(app, project="Personal"):
     return app
 
 
+def flush(app, timeout=5.0):
+    """Wait until captured requests before this call have been written locally."""
+    if not isinstance(timeout, (int, float)) or timeout <= 0:
+        raise ValueError("Flush timeout must be a positive number")
+    layer = getattr(app, "middleware_stack", None)
+    while layer is not None:
+        if isinstance(layer, StudioCapture):
+            return layer.flush(timeout)
+        next_layer = getattr(layer, "app", None)
+        if next_layer is layer:
+            break
+        layer = next_layer
+    raise RuntimeError("Start the ASGI application before flushing captured events")
+
+
 def record_access(request, *, actor_id, allowed, basis="direct"):
     """Record a trusted application decision. This does not enforce it."""
     if type(allowed) is not bool or actor_id is None or not str(actor_id).strip():
@@ -127,36 +142,70 @@ class StudioCapture:
         self.guard = threading.Lock()
         threading.Thread(target=self.writer, daemon=True).start()
 
+    def flush(self, timeout):
+        barrier = _FlushBarrier()
+        try:
+            self.items.put(barrier, timeout=timeout)
+        except queue.Full as exc:
+            raise TimeoutError("Timed out waiting to flush captured events") from exc
+        if not barrier.done.wait(timeout):
+            raise TimeoutError("Timed out waiting to flush captured events")
+        if barrier.error is not None:
+            raise RuntimeError(
+                "Could not write captured events; check local storage"
+            ) from barrier.error
+        return True
+
     def writer(self):
         while True:
             try:
-                batch = [self.items.get(timeout=1)]
+                first = self.items.get(timeout=1)
             except queue.Empty:
                 with self.guard:
                     if not self.lost:
                         continue
-                batch = []
+                first = None
+            batch = []
+            barriers = []
+            if isinstance(first, _FlushBarrier):
+                barriers.append(first)
+            elif first is not None:
+                batch.append(first)
             while len(batch) < 128:
                 try:
-                    batch.append(self.items.get_nowait())
+                    item = self.items.get_nowait()
                 except queue.Empty:
                     break
+                if isinstance(item, _FlushBarrier):
+                    barriers.append(item)
+                else:
+                    batch.append(item)
             with self.guard:
                 missing, self.lost = self.lost, 0
             try:
                 with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
-                    db.executemany(
-                        "INSERT INTO events(t,method,path,client,status,ms,actor,policy) VALUES (?,?,?,?,?,?,?,?)",
-                        batch,
-                    )
-                    db.execute("DELETE FROM events WHERE t<?", (time.time() - 3600,))
-                    db.execute("UPDATE stats SET lost=lost+? WHERE id=1", (missing,))
-            except sqlite3.Error:
+                    if batch:
+                        db.executemany(
+                            "INSERT INTO events(t,method,path,client,status,ms,actor,policy) VALUES (?,?,?,?,?,?,?,?)",
+                            batch,
+                        )
+                        db.execute(
+                            "DELETE FROM events WHERE t<?", (time.time() - 3600,)
+                        )
+                    if missing:
+                        db.execute(
+                            "UPDATE stats SET lost=lost+? WHERE id=1", (missing,)
+                        )
+            except sqlite3.Error as exc:
                 with self.guard:
                     self.lost += missing + len(batch)
+                for barrier in barriers:
+                    barrier.error = exc
             finally:
-                for _ in batch:
+                for _ in range(len(batch) + len(barriers)):
                     self.items.task_done()
+                for barrier in barriers:
+                    barrier.done.set()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
@@ -225,3 +274,9 @@ class StudioCapture:
             except Exception:
                 with self.guard:
                     self.lost += 1
+
+
+class _FlushBarrier:
+    def __init__(self):
+        self.done = threading.Event()
+        self.error = None
