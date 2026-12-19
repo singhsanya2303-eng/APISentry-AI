@@ -63,7 +63,7 @@ jobs:
           printf 'no\n' | avdmanager create avd --force -n beta -k "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/beta.avd"
           test -s "$ANDROID_AVD_HOME/beta.ini"
           sudo setfacl -m u:"$(whoami)":rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd beta -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader &
+          "$ANDROID_HOME/emulator/emulator" -avd beta -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           timeout 300 adb wait-for-device

@@ -46,19 +46,15 @@ def locate(text):
                     continue
                 a,b,c,d=map(int,bounds)
                 return str((a+c)//2),str((b+d)//2)
-        home_page=text=="Explore offline demo" and (
-            any("Connect your workspace" in label for label in labels)
-            or any("APISentry" in label for label in labels)
-        )
         demo_page=text=="Security overview" and any(
             "APISentry" in label and "Overview" in label for label in labels
         )
-        if scrolls<3 and (home_page or demo_page):
+        if scrolls<3 and demo_page:
             size=re.search(r"(\d+)x(\d+)",adb("shell","wm","size"))
             if not size:
                 raise AssertionError("Could not determine emulator display size")
             width,height=map(int,size.groups())
-            x=width//2 if demo_page else width-32
+            x=width//2
             adb("shell","input","swipe",str(x),str(height*7//8),str(x),str(height//4),"400")
             scrolls+=1
             continue
