@@ -47,6 +47,25 @@ def digest(key, value):
     return hmac.new(key, str(value).encode(), hashlib.sha256).hexdigest()[:20]
 
 
+# Keep common route vocabulary readable. Nonstandard names get per-project labels.
+ROUTE_WORDS = frozenset(
+    """api auth login logout register health ready orders items products users
+accounts customers invoices sessions catalog reports search profile cart checkout files status
+events payments reset verify invite token tokens password callback download upload forgot
+security history analytics admin organizations projects workspaces teams members roles
+orders details addresses billing public private refresh assets data metrics alerts notifications
+unmatched""".split()
+)
+
+
+def route_segment(name, key):
+    if name in ROUTE_WORDS or re.fullmatch(r"v[0-9]{1,2}", name):
+        return name
+    if not key:
+        return "{value}"
+    return "~" + digest(key, "route:" + name)[:12]
+
+
 def safe_route(scope, key):
     raw = scope.get("path", "").strip("/").split("/")
     template = getattr(scope.get("route"), "path", None)
@@ -62,6 +81,8 @@ def safe_route(scope, key):
                 segments[i] = str(int(digest(key, raw[i]), 16))
             else:
                 segments[i] = "{value}"
+        elif name:
+            segments[i] = route_segment(name, key)
     return "/" + "/".join(segments)
 
 

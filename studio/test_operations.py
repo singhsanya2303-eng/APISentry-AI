@@ -37,6 +37,26 @@ class Gateway(unittest.TestCase):
     def req(self, i, path="/snapshot", method="GET"):
         return self.client.request(method, path, headers={"X-Studio-Key": self.keys[i]})
 
+    def test_readiness_is_fresh_and_tenant_scoped(self):
+        self.assertEqual(self.client.get("/readyz").status_code, 401)
+        self.assertEqual(self.req(0, "/readyz").json()["mode"], "Simulation")
+        self.assertEqual(self.req(1, "/readyz").status_code, 200)
+        self.assertEqual(self.req(2, "/readyz").status_code, 503)
+        with patch("hosted.time.time", return_value=time.time() + 180):
+            self.assertEqual(self.req(0, "/readyz").status_code, 503)
+        self.engine.problem = "test error"
+        self.assertEqual(self.req(0, "/readyz").status_code, 503)
+        self.assertEqual(self.client.get("/healthz").status_code, 200)
+
+    def test_restart_requires_a_success_in_this_process(self):
+        restarted = build(self.config, self.engine.file.parent, workers=False)
+        with TestClient(restarted) as client:
+            headers = {"X-Studio-Key": self.keys[0]}
+            self.assertTrue(client.get("/snapshot", headers=headers).json()["current"])
+            self.assertEqual(client.get("/readyz", headers=headers).status_code, 503)
+            self.assertTrue(restarted.state.tenants["one"][0].scan())
+            self.assertEqual(client.get("/readyz", headers=headers).status_code, 200)
+
     def test_anonymous(self):
         self.assertEqual(self.client.get("/snapshot").status_code, 401)
         self.assertIn('data-hosted="yes"', self.client.get("/").text)

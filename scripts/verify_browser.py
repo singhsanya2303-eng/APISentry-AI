@@ -109,13 +109,18 @@ with tempfile.TemporaryDirectory() as tmp:
     os.environ["NODE_EXTRA_CA_CERTS"] = cert
     with serve(app, {"ssl_keyfile": key, "ssl_certfile": cert}) as origin:
         token = secrets.token_urlsafe(36)
+        viewer = secrets.token_urlsafe(36)
         config = {
+            "other": {
+                "simulation": True,
+                "keys": {hashlib.sha256(viewer.encode()).hexdigest(): "viewer"},
+            },
             "personal": {
                 "dsn": dsn,
                 "capture_project": "browser",
                 "keys": {hashlib.sha256(token.encode()).hexdigest(): "analyst"},
                 "models": {"origin": origin, "api_key": secret},
-            }
+            },
         }
         from manage import verify_source
 
@@ -142,6 +147,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 while not isinstance(layer, StudioCapture):
                     layer = layer.app
                 layer.items.join()
+                from studio_capture import route_segment
+
+                probe_path = "/" + route_segment("browserprobe", layer.key)
+                assert "browserprobe" not in probe_path
         with serve(gateway) as addr, sync_playwright() as p:
             b = p.chromium.launch(
                 executable_path=os.environ.get("STUDIO_TEST_CHROMIUM")
@@ -201,6 +210,12 @@ with tempfile.TemporaryDirectory() as tmp:
             result = json.loads(raw)
             assert not any(key in raw for key in [token, secret, password])
             assert result["latestReview"]["finished"] == 7
+            coverage = result["latestReview"]["coverage"]
+            assert coverage["total"] == 10 and coverage["skipped"] == 3
+            assert coverage["failed"] == coverage["pending"] == coverage["unknown"] == 0
+            assert len(coverage["missingInputs"]) == 3
+            assert result["scanWindow"]["status"] == "Live"
+            assert result["latestReview"]["window"]["endUTC"].endswith("Z")
             reasons = {
                 code
                 for check in result["latestReview"]["checks"]
@@ -211,13 +226,35 @@ with tempfile.TemporaryDirectory() as tmp:
             assert result["access"]["missingIdentity"] >= 1
             with SessionLocal() as session:
                 assert (
-                    session.query(APITrafficLog).filter_by(path="/browserprobe").count()
-                    == 1
+                    session.query(APITrafficLog).filter_by(path=probe_path).count() == 1
                 )
             assert gateway.state.tenants["personal"][0].source.health["pending"] == 0
             print("Verified combined export", result["health"])
             page.get_by_role("button", name="Integrations", exact=True).click()
             page.get_by_role("heading", name="Workspace health").wait_for()
+            assert not any(x in raw for x in [viewer, probe_path, "browserprobe"])
+            page.get_by_role("button", name="Sign out").click()
+            page.locator("#credential").fill(viewer)
+            page.get_by_role("button", name="Sign in").click()
+            page.get_by_role("button", name="Export", exact=True).wait_for()
+            assert page.get_by_role("button", name="Scan now").count() == 0
+            assert page.get_by_role("button", name="Run all checks").count() == 0
+            with page.expect_download() as other_download:
+                page.get_by_role("button", name="Export", exact=True).click()
+            other_raw = other_download.value.path().read_text()
+            other = json.loads(other_raw)
+            assert (
+                other["latestReview"] is None
+                and not other["incidents"]
+                and not other["history"]
+            )
+            assert other["mode"] == "Simulation" and all(
+                k not in other_raw for k in (token, viewer, secret, password)
+            )
+            print(
+                "Browser switch: analyst to independent viewer, clean second export",
+                flush=True,
+            )
             # A locally intercepted test origin serves the compiled UI and forwards
             # API calls only to this process's ephemeral TLS server.
             from urllib.parse import urlsplit

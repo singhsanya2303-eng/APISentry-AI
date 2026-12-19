@@ -1,0 +1,54 @@
+name: Android beta verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/batch11-integration]
+  pull_request:
+    paths: ['mobile/**', 'studio/**', '.github/workflows/android-beta.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and verify beta
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "system-images;android-35;google_apis;x86_64" "emulator"
+          npm --prefix studio/ui ci
+          bash mobile/build.sh
+          python mobile/tests/package_check.py
+          python mobile/tests/test_device.py
+          javac -d mobile/out/tests mobile/src/{Session,Origin}.java mobile/tests/*.java
+          java -cp mobile/out/tests dev.apisentry.SessionTest
+          java -cp mobile/out/tests dev.apisentry.OriginTest
+          python -m pip install playwright==1.62.0
+          python -m playwright install chromium
+          python mobile/tests/smoke.py
+      - name: Install and open offline demo
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          echo no | avdmanager create avd -n beta -k "system-images;android-35;google_apis;x86_64"
+          sudo setfacl -m u:"$(whoami)":rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd beta -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          timeout 180 bash -c 'until adb shell service check package | grep -q ": found" && adb shell service check input | grep -q ": found"; do sleep 3; done'
+          adb shell input keyevent 82
+          python mobile/tests/device.py

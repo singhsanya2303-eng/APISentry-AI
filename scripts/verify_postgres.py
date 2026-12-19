@@ -27,7 +27,7 @@ def signature(db):
         return indexes, c.fetchall()
 
 
-def verify(env, host, port, password):
+def verify(env, host, port, password, restart_cluster):
     options = dict(
         host=host,
         port=port,
@@ -71,6 +71,34 @@ def verify(env, host, port, password):
         subprocess.run(
             [sys.executable, "scripts/verify_load.py"], cwd=ROOT, env=env, check=True
         )
+        return
+
+    if "--remote" in sys.argv and "--sdk-staging" not in sys.argv:
+        raise SystemExit("Use --sdk-staging --remote together")
+    if "--restore-drill" in sys.argv and "--sdk-staging" not in sys.argv:
+        raise SystemExit("Use --sdk-staging --restore-drill together")
+    if "--sdk-staging" in sys.argv:
+        require(__debug__, "Run staging without Python optimization")
+        for name in ("empty_trial", "apisentry_gateb_retry"):
+            env["DATABASE_URL"] = (
+                f"postgresql+psycopg://batch_admin:{password}@{host}:{port}/{name}"
+            )
+            migrate("upgrade", "head")
+        sys.path.insert(0, str(ROOT / "studio"))
+        from verify_staging import rehearse
+
+        rehearse(options, restart_cluster=restart_cluster)
+        return
+
+    if "--staging" in sys.argv:
+        env["DATABASE_URL"] = (
+            f"postgresql+psycopg://batch_admin:{password}@{host}:{port}/empty_trial"
+        )
+        migrate("upgrade", "head")
+        sys.path.insert(0, str(ROOT / "studio"))
+        from verify_staging import rehearse
+
+        rehearse(options)
         return
 
     for name in ("empty_trial", "apisentry_gateb_retry"):
@@ -239,10 +267,30 @@ def main():
             check=True,
             env=env,
         )
+
+        def restart_cluster(home):
+            if "--restore-drill" in sys.argv:
+                from restore_trial import recover
+                subprocess.run(ctl + ["-m", "fast", "stop"], env=env, check=True)
+                try:
+                    clean = recover(Path(data), home)
+                except Exception:
+                    subprocess.run(ctl + ["-l", str(path / "log"), "-o", server_options, "start"], env=env, check=True)
+                    raise
+                ctl[2] = str(clean / "cluster")
+                subprocess.run(ctl + ["-l", str(path / "log"), "-o", server_options, "start"], env=env, check=True)
+                return clean
+            # Only the disposable cluster created above, with its original bind options.
+            subprocess.run(
+                ctl + ["-l", str(path / "log"), "-o", server_options, "-m", "fast", "restart"],
+                check=True, env=env, timeout=90,
+            )
+
         try:
-            verify(env, host, port, password)
+            verify(env, host, port, password, restart_cluster)
         finally:
-            subprocess.run(ctl + ["-m", "fast", "stop"], env=env, check=True)
+            if (Path(ctl[2]) / "postmaster.pid").exists():
+                subprocess.run(ctl + ["-m", "fast", "stop"], env=env, check=True)
 
 
 if __name__ == "__main__":

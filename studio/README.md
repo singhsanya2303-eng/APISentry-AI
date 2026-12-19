@@ -1,4 +1,8 @@
-# APISentry Studio v1.8
+# APISentry Studio v2.0
+
+Run `python start_here.py` here or open Start-Here.cmd on Windows. [Setup and verification](../docs/BATCH6.md)
+
+[Workspace privacy and upgrade notes](../docs/BATCH5.md)
 
 [Queue limits, workload results and delivery recovery](../docs/BATCH4.md)
 
@@ -45,7 +49,7 @@ Open Preview.html for an offline walkthrough using synthetic data. Select **Run 
 ## Start a real review
 
 1. Run the patched backend with the team's normal migrations and authentication. Its source must have traffic and stored actor IDs for meaningful BOLA results. The companion dashboard runs separately.
-2. Launch Start-Workspaces.cmd with Python 3.12 or follow HOSTING.md. Choose PostgreSQL and enable manual reviews. Use a dedicated read-only connection and an HTTPS API origin and analysis key for that same dataset. The API may write audit decisions. Keep all credentials local.
+2. Launch Start-Workspaces.cmd with Python 3.12 or follow HOSTING.md. Choose PostgreSQL and enable manual reviews. Use the dedicated reader for existing rows or the limited importer for same-host SDK capture (see HOSTING.md). Configure an HTTPS API origin and analysis key for that same dataset. The API may write audit decisions. Keep all credentials local.
 3. Sign in as analyst. Select a time range and run all checks. Review coverage before interpreting findings. Shorten the interval if a window exceeds 5,000 requests. Unknown clients and missing policy configuration require follow-up. Never infer an ownership violation from an access pattern alone.
 4. Optional sanitized samples enable three additional checks. No automatic enforcement. The local single-user monitor below works independently of the upstream application and does not run the full live review.
 
@@ -75,7 +79,7 @@ Studio is a companion to the team's existing FastAPI project. It reads already r
 ### Existing APISentry PostgreSQL
 Install the optional driver in your Python environment with python -m pip install -r requirements-live.txt, then run Monitor-Postgres.cmd or python studio.py --live --project Personal. Enter the read-only PostgreSQL connection string in the hidden prompt, or supply APISENTRY_READ_DSN through a process secret manager. Do not paste credentials in source files. Use a SELECT-only account and validated TLS for remote hosts. Do not run this on an untrusted shared machine.
 
-Requires the master traffic schema with public.api_traffic_logs including id, timestamp, method, path, client_ip, status_code, response_time_ms and actor_id. The reader uses a read-only transaction and a bounded query. It does not migrate the source. Use a separate project slug for each data source. A slug selects local history and does not filter a shared table by tenant.
+Requires the master traffic schema with public.api_traffic_logs including id, timestamp, method, path, client_ip, status_code, response_time_ms, actor_id, request_id and user_agent. The reader uses a read-only transaction and a bounded query. It does not migrate the source. Use a separate project slug for each data source. A slug selects local history and does not filter a shared table by tenant.
 
 ### A different local FastAPI app
 Copy studio_capture.py beside your app module. Add these lines before startup, after creating the FastAPI app:
@@ -90,7 +94,7 @@ No request bodies, headers or query values are collected by this adapter. Buffer
 ## 3. Triage
 A scan runs at startup and approximately every 60 seconds while the Python process runs, including when the tab closes. Each scan reads the latest 15 minutes, capped at 10,000 events. The UI polls the local snapshot every five seconds. Manual scans are rate limited. Use Inspect to view context, acknowledge, resolve or reopen. Unresolved incidents include acknowledged ones. A resolved pattern stays resolved while observed continuously and reopens after an observation gap longer than 15 minutes. A monitor outage also creates such a gap.
 
-Alerts on highlights new high-priority incidents in the open tab. No email, SMS, desktop notification or automatic blocking. Export summary omits subject references and routes. The page shows at most 500 incidents and the latest 100 state changes. The SQLite history in the user's .apisentry-studio folder retains 120 scans, state transitions for 30 days and unresolved incidents until resolved. Resolved items are pruned 30 days after last observation. Files and session links are private. Local session links expire when Studio stops. This is a single-user loopback application. Do not expose it through a proxy.
+Alerts on highlights new high-priority incidents in the open tab. No email, SMS, desktop notification or automatic blocking. Export summary omits subject references and routes. The page shows at most 500 incidents and the latest 100 state changes. The SQLite history in the user's .apisentry-studio folder retains at most 120 scans within 30 days, state transitions for 30 days and unresolved incidents until resolved. Resolved items are pruned 30 days after last observation. Files and session links are private. Local session links expire when Studio stops. This is a single-user loopback application. Do not expose it through a proxy.
 
 ## 4. Rule definitions
 - Object access flags three distinct numeric or UUID terminal objects on successful GETs for one stored actor and route. The capture adapter also pseudonymizes non-numeric ID parameters. A match does not establish an authorization violation.

@@ -2,21 +2,30 @@ import { checks } from "./services/review.js";
 export const demo = Boolean(window.__PREVIEW__);
 export const hosted = document.documentElement.dataset.hosted === "yes";
 let key = "";
+let generation = 0;
+export const sessionVersion = () => generation;
 if (!demo && !hosted) {
   key = location.hash.slice(1) || sessionStorage.getItem("studio") || "";
   if (key) sessionStorage.setItem("studio", key);
   history.replaceState(null, "", "/");
 }
 export function authorize(token) {
+  generation++;
   key = token;
 }
 export async function call(path, options = {}) {
+  const session = generation;
+  const current = () => {
+    if (generation !== session) throw new Error("Workspace changed.");
+  };
   const r = await fetch(path, {
     cache: "no-store",
     ...options,
+    redirect: "error",
     headers: { "X-Studio-Key": key, "Content-Type": "application/json" },
     signal: options.signal || AbortSignal.timeout(20000),
   });
+  current();
   if (!r.ok) {
     const e = new Error(
       {
@@ -29,10 +38,14 @@ export async function call(path, options = {}) {
     e.status = r.status;
     throw e;
   }
-  return r.json();
+  const body = await r.json();
+  current();
+  return body;
 }
 export function reviewRequest(simulation) {
+  const session = generation;
   return async (path, { params, body, signal }) => {
+    if (session !== generation) throw new Error("Workspace changed.");
     const check = checks.find((item) => item.path === path);
     if (!check) throw new Error("Unknown operation");
     if (simulation) {

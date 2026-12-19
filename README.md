@@ -1,5 +1,21 @@
 # APISentry AI
 
+**Internal candidate B34 • HOLD** — [Beta 5 acceptance](docs/ACCEPTANCE34.md) · [Private relay and recovery](docs/REMOTE27.md) · [Distribution checklist](docs/DISTRIBUTION28.md) · [Pilot](docs/PILOT24.md)
+
+**Android Beta 02** • [Batch 10 verification](docs/BATCH10.md) and [installation guide](mobile/README.md)
+
+Batch 9 introduced the Android preview.
+
+**Batch 8** • [Private pilot evidence and rollback](docs/BATCH8.md)
+
+**v2.0 RC2** • [Batch 7 staging evidence and remaining checks](docs/BATCH7-RC2.md)
+
+**v2.0 RC1** • [Integration, local verification and outstanding release checks](docs/BATCH7.md)
+
+**v2.0** • [Guided setup, coverage and incident walkthrough](docs/BATCH6.md)
+
+**v1.9** • [Workspace isolation, key rotation and recovery](docs/BATCH5.md)
+
 **v1.8** • [Reliability tests, capacity limits and recovery](docs/BATCH4.md)
 
 **v1.7** • [Detection quality, signed decisions and measured limits](docs/BATCH3.md)

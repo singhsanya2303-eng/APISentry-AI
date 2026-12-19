@@ -1,4 +1,6 @@
-export function health(d, now = Date.now() / 1000) {
+import { coverage } from "./window.js";
+export function health(d, now = Date.now() / 1000, offline = false) {
+  const {status} = coverage(d,offline,now);
   const s = d.current;
   const sim = d.mode === "Simulation";
   const checks = [];
@@ -19,23 +21,24 @@ export function health(d, now = Date.now() / 1000) {
     if (s?.count) add("Policy evidence", s.checked === s.count ? "Present" : "Partial",
       (s.checked || 0) + " of " + s.count + " requests include an authenticated authorization decision. Use record_access after authorization.");
   }
-  if (sim)
+  if (status === "Offline") add("Traffic", "Offline", "Reconnect to Studio. Earlier results may still be visible.");
+  else if (status === "Simulation")
     add(
       "Traffic",
       "Demo",
       "Synthetic examples only. Create a separate PostgreSQL workspace for live traffic.",
     );
-  else if (d.problem)
+  else if (status === "Failed")
     add(
       "Traffic",
       "Failed",
       "Check database access and the traffic table. Earlier scans may still be visible.",
     );
-  else if (!s?.end)
+  else if (status === "Waiting")
     add("Traffic", "Waiting", "Waiting for the first successful scan.");
-  else if (now - s.end > 150 || s.end - now > 60)
+  else if (status === "Stale")
     add("Traffic", "Stale", "Check server time and the monitoring process.");
-  else if (!s.count)
+  else if (status === "Empty")
     add(
       "Traffic",
       "Empty",
@@ -50,7 +53,7 @@ export function health(d, now = Date.now() / 1000) {
     add("Email delivery", "Uncertain", "Check the recipient inbox or SMTP log before resending. Confirmation was interrupted.");
   if (d.capture?.lost || d.lost)
     add("Capture history", "Loss recorded", (d.capture?.lost || d.lost) + " cumulative losses. Check disk access, backlog and request volume.");
-  if (d.capture?.pending || d.capture?.state === "Retrying" || d.problem)
+  if (d.capture?.pending || d.capture?.state === "Retrying" || ["Offline","Stale","Failed"].includes(status))
     add("Coverage", "Partial", "Import or scan incomplete. Wait for recovery before trusting totals.");
   else if (s?.truncated || s?.invalid)
     add(

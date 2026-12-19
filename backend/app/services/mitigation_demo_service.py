@@ -78,6 +78,12 @@ def resolve_demo_db_dir() -> Path:
     the system temp directory; arbitrary filesystem writes are rejected.
     """
     configured = str(getattr(settings, "MITIGATION_DEMO_DB_DIR", "") or "").strip()
+    from pathlib import PureWindowsPath
+
+    # A foreign drive path becomes a relative filename under POSIX. When
+    # the checkout itself is in /tmp, the containment check alone accepts it.
+    if configured and PureWindowsPath(configured).anchor and not Path(configured).is_absolute():
+        raise DemoGuardError("demo database directory uses an incompatible path")
     root = _allowed_demo_temp_root()
     candidate = (root / _DEFAULT_DEMO_DB_DIRNAME) if not configured else Path(configured)
     resolved = candidate.resolve()

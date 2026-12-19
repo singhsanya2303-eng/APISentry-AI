@@ -65,3 +65,11 @@ research/capture/*.bak
 /research/models/http_payload_classifier/v1/
 
 /research/datasets/raw/HttpParamsDataset-master.zip
+
+# Android signing material and local pilot observations
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.idsig
+pilot*.jsonl

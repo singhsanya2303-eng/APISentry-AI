@@ -8,3 +8,7 @@
 
 !studio_capture.py
 !bridge.py
+
+!recovery.py
+!restore_fixture.py
+!remote_collector.py

@@ -1,4 +1,4 @@
-# APISentry local capture 1.8
+# APISentry local capture 1.9
 
 Use this collector with a FastAPI application you control. Run the app and local dashboard under the same OS account on the same computer. Use a unique project name per app. No cloud account is required.
 
@@ -7,7 +7,7 @@ Use this collector with a FastAPI application you control. Run the app and local
 1. Stop older capture processes before upgrading. Preserve your local history. Remove any old copied studio_capture.py from your application's import path after backing it up, since it can shadow an installed wheel. Upgrade both collector and monitor together. The first use adds a nullable policy column to local capture storage.
 2. From the extracted studio folder, with your application's virtual environment active, run the following command.
 
-       python -m pip install ./sdk/apisentry_local_capture-1.8.0-py3-none-any.whl
+       python -m pip install ./sdk/apisentry_local_capture-1.9.0-py3-none-any.whl
 
 3. Add the following lines after creating your FastAPI app, before serving requests. Use either this helper or the earlier add_middleware method once.
 
@@ -48,3 +48,7 @@ Upgrade the gateway and SDK together. Only fresh events written by this bridge c
 ## Shutdown and pressure in 1.8
 
 With ASGI lifespan enabled the SDK waits up to five seconds before forwarding shutdown completion. The queue is bounded at 4,096 waiting events. Full queues drop new events without blocking the application. After storage errors the writer retries recording the cumulative loss count while idle. Lost events are not recreated. A process kill can still discard unflushed rows or counters. Check [Batch 4](../docs/BATCH4.md) for observed limits.
+
+## Route privacy in 1.9
+
+Upgrade the SDK and gateway together. Registered route segments outside the small common vocabulary in studio_capture.ROUTE_WORDS receive project-specific aliases. Dynamic object identifiers stay pseudonymous. Studio applies its own workspace key when grouping routes. Custom endpoints can appear with new labels after upgrading. Keep secrets out of URLs and static route names. Review the [migration and retention limits](../docs/BATCH5.md).

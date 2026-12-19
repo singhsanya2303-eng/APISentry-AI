@@ -10,7 +10,33 @@
 
 ## What needs an external account
 
-A real workspace reads public.api_traffic_logs using a dedicated read-only PostgreSQL login. Supply a standard psycopg URI or conninfo with explicit host and dbname. Use sslmode=verify-full with the proper CA for remote databases. Use a different database for each workspace. The application checks for matching host/port/database names. It cannot identify aliases pointing to the same backend. Separate SQLite files isolate local history. Different project names alone are not a tenant boundary. Keep this release restricted to trusted users. There is no SSO, self-service registration, billing, MFA or independent tenant infrastructure.
+Use Studio as the primary monitoring UI. Route HTTPS through Caddy to the one-worker Studio service. Studio reads PostgreSQL and serves the dashboard. For optional reviews, configure the matching FastAPI origin and analysis key for that workspace. Keep the SDK app and the Studio importer on the same machine and OS account with the same local spool. Do not assume a host spool is visible inside Docker. The supported local import rehearsal uses native processes. For a separate container without that spool, monitor existing PostgreSQL rows only.
+
+### Choose a database role before setup
+
+- Existing traffic requires a dedicated reader. Leave SDK import off. The reader does not insert events.
+- Same-host SDK import requires a separate limited writer. Set capture_project to the exact project name. Studio inserts events and reads them back through this login. Give the app no Studio administrator credentials. Use only one ingestion path for each request.
+- Use separate, non-owner login roles per workspace without inherited administrative grants. The Studio login must never be the API migration role. Restrict database CONNECT and network access independently. Workspaces sharing a cluster can inherit CONNECT from PUBLIC. Review this with the database administrator before operating beyond isolated tests.
+
+For a newly migrated, isolated database, the following examples assume existing logins called ws_reader and ws_import. Replace those names per workspace. Apply only the grants for the selected login. Check the sequence name first. Never use administrator credentials as a workaround for a failing scan.
+
+```sql
+SELECT pg_get_serial_sequence('public.api_traffic_logs', 'id');
+GRANT USAGE ON SCHEMA public TO ws_reader, ws_import;
+GRANT SELECT (id, request_id, timestamp, method, path, client_ip,
+              status_code, response_time_ms, actor_id, user_agent)
+ON public.api_traffic_logs TO ws_reader, ws_import;
+GRANT INSERT (request_id, timestamp, method, path, client_ip, status_code,
+              response_time_ms, actor_id, user_agent, query_params)
+ON public.api_traffic_logs TO ws_import;
+GRANT USAGE ON SEQUENCE public.api_traffic_logs_id_seq TO ws_import;
+```
+
+In the hosted Python environment, run `python db_access.py` for the reader or `python db_access.py --capture` for the importer. Supply the DSN at the hidden prompt. The setup wizard offers the same optional check before saving. It checks traffic columns and sequence privileges in a read-only transaction. It does not inspect user traffic, unrelated tables, all role memberships, row-level policies or network rules. Excess grants require administrator review. Verify with a synthetic request after setup.
+
+Use an explicit single host and numeric port. Multi-host, service and hostaddr overrides are rejected. Existing deployments using those forms should plan a migration before upgrading. DNS aliases can still point to one backend. Preserve original connection spelling for an existing history binding.
+
+Supply a standard psycopg URI or conninfo with explicit host and dbname. Use sslmode=verify-full with the proper CA for remote databases. Use a different database for each workspace. The application checks for matching host/port/database names. It cannot identify aliases pointing to the same backend. Separate SQLite files isolate local history. Different project names alone are not a tenant boundary. Keep this release restricted to trusted users. There is no SSO, self-service registration, billing, MFA or independent tenant infrastructure.
 
 Optional alerts are sent for newly opened high-priority incidents, grouped per scan. A persisted outbox retries after 1, 2, 4 and 8 minutes and then records failure. Delivery can repeat if the process stops after the receiver accepted the message. Dedupe using the event ID. Use an authorized SMTP account, implicit TLS on port 465 and one recipient. The webhook receiver must accept HTTPS JSON and verify X-APISentry-Signature as sha256= followed by the HMAC-SHA256 hex digest of the exact body using the shared signing key. It should reject stale or duplicate events. Payloads contain workspace, time, event ID, rule names and count. No raw traffic is sent to notification channels. Clear or review queued alerts before switching recipients. Integration changes require a restart.
 

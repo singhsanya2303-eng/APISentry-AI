@@ -13,3 +13,11 @@ backups/
 build/
 dist/
 *.egg-info/
+
+receivers.json
+*.key
+*.crt
+*.p12
+*.pem
+*.jks
+pilot*.jsonl

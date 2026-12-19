@@ -1,6 +1,8 @@
 name: APISentry Studio checks
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/batch11-integration]
   pull_request:
     paths:
       - 'studio/**'
@@ -29,8 +31,8 @@ jobs:
         with:
           node-version: '24'
       - run: python -m pip install -r requirements-test.txt playwright==1.62.0
-      - run: python -m pip install --no-index --no-deps sdk/apisentry_local_capture-1.8.0-py3-none-any.whl
-      - run: python -I -c "import studio_capture as sdk; assert callable(sdk.install) and callable(sdk.record_access)"
+      - run: python -m pip install --no-index --no-deps sdk/apisentry_local_capture-1.9.0-py3-none-any.whl
+      - run: python -I -c "import studio_capture as sdk, pathlib; assert pathlib.Path(sdk.__file__).read_text(encoding='utf8')==pathlib.Path('studio_capture.py').read_text(encoding='utf8'); assert callable(sdk.install) and callable(sdk.record_access)"
       - run: python verify.py --ui
       - run: npm ci --no-audit --no-fund
         working-directory: studio/ui
@@ -38,6 +40,25 @@ jobs:
         working-directory: studio/ui
       - run: npm run build
         working-directory: studio/ui
+      - name: Check committed Studio bundle
+        run: git diff --exit-code --stat -- index.html
+      - name: Synthetic capture and restore
+        run: python pilot.py --output pilot-ci.jsonl
+      - name: Validate short run independently
+        run: python -c "import json,pathlib,pilot_report as p; r=p.evaluate(list(map(json.loads,pathlib.Path('pilot-ci.jsonl').read_text().splitlines())), require_binding=True); assert r['status']=='short' and r['requests']==100"
       - run: python build_preview.py
       - run: python -m playwright install chromium
       - run: python browser_smoke.py
+      - run: python verify_first_scan.py
+      - name: Loopback webhook and email delivery
+        if: runner.os == 'Linux'
+        run: python verify_notifications.py
+      - name: TLS restart with persistent history
+        if: runner.os == 'Linux'
+        run: python verify_release.py
+      - name: Check private lab syntax
+        if: runner.os == 'Linux'
+        run: LAB_DIR="$RUNNER_TEMP" docker compose -f compose.lab.yaml config --quiet
+      - name: Docker TLS restart with disposable named volume
+        if: runner.os == 'Linux'
+        run: python verify_release.py --docker

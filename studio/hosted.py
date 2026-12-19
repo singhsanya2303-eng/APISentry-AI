@@ -1,9 +1,9 @@
 """Single-instance workspace gateway. Serve privately behind the supplied TLS proxy."""
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from functools import partial
-import hashlib, hmac, json, os, re, threading, time
+import hashlib, hmac, json, os, re, sqlite3, threading, time
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.responses import HTMLResponse
 from monitor import Monitor, postgres, demo, INTERVAL
@@ -39,9 +39,16 @@ def validate(config):
             from psycopg.conninfo import conninfo_to_dict
 
             db = conninfo_to_dict(c["dsn"])
+            # Compare equivalent DNS spellings and port values while retaining
+            # the existing persisted history fingerprint for upgrades.
+            host = db.get("host", "")
+            port = db.get("port", "5432")
+            if (not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535
+                    or "," in host or "hostaddr" in db or "service" in db):
+                raise ValueError("Use one explicit PostgreSQL host and port")
             identity = (
-                db.get("host", "").lower(),
-                db.get("port", "5432"),
+                host if host.startswith("/") else host.lower().rstrip("."),
+                int(port),
                 db.get("dbname"),
             )
             if not all(identity) or identity in sources:
@@ -85,6 +92,8 @@ def validate(config):
 
 def build(config, folder, workers=True):
     validate(config)
+    if folder.is_symlink():
+        raise ValueError("Use a dedicated workspace directory")
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     gateways = {name: Gateway(c.get("models")) for name, c in config.items()}
     tenants = {}
@@ -95,11 +104,47 @@ def build(config, folder, workers=True):
         )
         mode = "Simulation" if source is demo else "PostgreSQL"
         db = folder / (mode + "-" + name + ".sqlite3")
+        # Check existing ownership before any migration or file permission change.
+        if db.is_symlink():
+            raise ValueError("Use a regular workspace file")
+        if db.exists() and db.stat().st_size:
+            with closing(
+                sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
+            ) as prior:
+                prior.execute("PRAGMA trusted_schema=OFF")
+                metadata = dict(prior.execute("SELECT k,v FROM config"))
+            if (
+                metadata.get("workspace") != name
+                or "backup_workspace" in metadata
+            ):
+                raise ValueError("History belongs to another workspace or is a backup")
+            if ("source" in metadata) != (mode == "PostgreSQL"):
+                raise ValueError("Source type mismatch")
+            if mode == "PostgreSQL":
+                from recovery import source_id
+
+                if metadata["source"] != source_id(c):
+                    raise ValueError("Choose a fresh workspace for a different source")
         engine = Monitor(db, source, name, c.get("alerts", {}))
+        with closing(engine.connect()) as conn, conn:
+            conn.execute("INSERT OR IGNORE INTO config VALUES('workspace',?)", (name,))
+            if (
+                conn.execute("SELECT v FROM config WHERE k='workspace'").fetchone()[0]
+                != name
+            ):
+                raise ValueError("History belongs to a different workspace")
+            if conn.execute(
+                "SELECT 1 FROM config WHERE k='backup_workspace'"
+            ).fetchone():
+                raise ValueError("Restore snapshots through workspace management")
+            if (
+                mode == "Simulation"
+                and conn.execute("SELECT 1 FROM config WHERE k='source'").fetchone()
+            ):
+                raise ValueError("Source mismatch")
         # Refuse to reuse another configured data source's existing history.
         if mode == "PostgreSQL":
             from psycopg.conninfo import conninfo_to_dict
-            from contextlib import closing
 
             target = conninfo_to_dict(c["dsn"])
             fingerprint = hashlib.sha256(
@@ -163,7 +208,10 @@ def build(config, folder, workers=True):
         return response
 
     def identity(request: Request):
-        token = request.headers.get("X-Studio-Key", "")
+        keys = request.headers.getlist("X-Studio-Key")
+        if len(keys) != 1:
+            raise HTTPException(401)
+        token = keys[0]
         if not 40 <= len(token) <= 160:
             raise HTTPException(401)
         target = lookup.get(hashlib.sha256(token.encode()).hexdigest())
@@ -183,6 +231,24 @@ def build(config, folder, workers=True):
     @app.get("/healthz")
     def health():
         return {"ok": True}
+
+    @app.get("/readyz")
+    def ready(user=Depends(identity)):
+        # Only the caller's workspace. Liveness alone cannot prove fresh data.
+        engine, mode = tenants[user[0]]
+        try:
+            with closing(engine.connect()) as db:
+                latest = db.execute("SELECT max(t) FROM runs").fetchone()[0]
+            if (
+                engine.problem
+                or engine.last_success is None
+                or latest != engine.last_success
+                or not -60 <= time.time() - latest <= 150
+            ):
+                raise HTTPException(503, "No recent successful scan")
+        except sqlite3.Error:
+            raise HTTPException(503, "History unavailable") from None
+        return {"ready": True, "mode": mode, "end": latest}
 
     @app.get("/snapshot")
     def snapshot(user=Depends(identity)):

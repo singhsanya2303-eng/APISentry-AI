@@ -19,7 +19,9 @@ class Recovery(unittest.TestCase):
             self.path / n for n in ("original", "copy", "restored")
         ]
         self.w = {"simulation": True}
-        self.engine = Monitor(self.old, demo)
+        self.engine = Monitor(self.old, demo, "one")
+        with closing(self.engine.connect()) as db, db:
+            db.execute("INSERT INTO config VALUES('workspace','one')")
         self.assertTrue(self.engine.scan())
 
     def backup(self):

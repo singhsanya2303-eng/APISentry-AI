@@ -39,7 +39,15 @@ async def measure(root, dsn, db):
         return {"ok": True}
 
     bridge = Bridge("load", "load", b"fixture", dsn)
-    engine = Monitor(root / "history.db", bridge)
+    processed = set()
+    outages = []
+
+    def observed(end):
+        rows = bridge(end)
+        processed.update(r[2] for r in rows[:10000])
+        return rows
+
+    engine = Monitor(root / "history.db", observed)
 
     def size():
         return db.execute(
@@ -63,9 +71,10 @@ async def measure(root, dsn, db):
         async def produce():
             for i in range(120):
                 await asyncio.sleep(max(0, start + i - time.monotonic()))
-                for j in range(100):
+                volume = 200 if 40 <= i < 50 else 50 if 50 <= i < 70 else 100
+                for j in range(volume):
                     t = time.perf_counter()
-                    r = await client.get(f"/items/{100*i+j}")
+                    r = await client.get(f"/items/{len(latencies)}")
                     latencies.append(1000 * (time.perf_counter() - t))
                     assert r.status_code == 200
                 layer = sample.middleware_stack
@@ -76,10 +85,14 @@ async def measure(root, dsn, db):
         async def consume():
             nonlocal previous
             for sec in range(10, 121, 10):
-                if sec in (50, 60):
-                    continue
                 await asyncio.sleep(max(0, start + sec + 0.25 - time.monotonic()))
                 wall = time.time()
+                if sec in (50, 60):
+                    with patch.object(bridge, "deliver", side_effect=psycopg.OperationalError("fixture outage")) as attempt:
+                        failed = await asyncio.to_thread(engine.scan, int(wall))
+                        assert not failed and attempt.called and bridge.health["pending"] > 0
+                        outages.append(bridge.health["pending"])
+                    continue
                 ok = await asyncio.to_thread(engine.scan, int(wall))
                 assert ok, bridge.health["state"]
                 done = time.time()
@@ -126,7 +139,11 @@ async def measure(root, dsn, db):
     assert points[-1][2:4] == [10000, True]
     stats = dict(
         visibility_p95_ms=p95(visibility),
-        input=n,
+        input=len(latencies),
+        stored=n,
+        analyzed_distinct=len(processed),
+        final_window=points[-1][2],
+        outage_backlogs=outages,
         unique=unique,
         captured=captured,
         lost=lost,
@@ -142,6 +159,10 @@ async def measure(root, dsn, db):
         samples=points,
     )
     print("LOAD_RESULT", json.dumps(stats), flush=True)
+    assert len(outages) == 2 and len(processed) == n
+    assert stats["client_p95_ms"] <= 10
+    assert stats["scan_p95_ms"] <= 2000
+    assert stats["visibility_p95_ms"] <= 35000
     return stats
 
 

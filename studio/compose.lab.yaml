@@ -1,0 +1,42 @@
+# Standalone private lab. Do not combine with the internet-facing proxy stack.
+x-lab: &lab
+  build: .
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+services:
+  relay:
+    <<: *lab
+    command: ["uvicorn", "remote_collector:configured", "--factory", "--host", "0.0.0.0", "--port", "8443", "--workers", "1", "--limit-concurrency", "32", "--no-access-log", "--no-proxy-headers", "--ssl-certfile", "/run/secrets/cert", "--ssl-keyfile", "/run/secrets/key"]
+    volumes: ["spool:/data/.apisentry-studio"]
+    environment:
+      APISENTRY_RECEIVER_FILE: /run/secrets/receivers
+    secrets: [receivers, cert, key]
+    ports: ["127.0.0.1:18443:8443"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8443),3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  studio:
+    <<: *lab
+    depends_on:
+      relay:
+        condition: service_healthy
+    command: ["uvicorn", "hosted:create_app", "--factory", "--host", "0.0.0.0", "--port", "8443", "--workers", "1", "--no-access-log", "--no-proxy-headers", "--ssl-certfile", "/run/secrets/cert", "--ssl-keyfile", "/run/secrets/key"]
+    ports: ["127.0.0.1:19443:8443"]
+    volumes: ["history:/data", "spool:/data/.apisentry-studio"]
+    secrets: [workspaces, cert, key]
+volumes:
+  history:
+  spool:
+secrets:
+  workspaces:
+    file: ${LAB_DIR:?Set LAB_DIR}/workspaces.json
+  receivers:
+    file: ${LAB_DIR:?Set LAB_DIR}/receivers.json
+  cert:
+    file: ${LAB_DIR:?Set LAB_DIR}/lab.crt
+  key:
+    file: ${LAB_DIR:?Set LAB_DIR}/lab.key

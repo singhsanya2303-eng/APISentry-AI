@@ -1,6 +1,7 @@
+import { coverage, reviewWindow } from "./window.js";
 import { dailySummary, related } from "./insights.js";
 import { health } from "./health.js";
-import { checks } from "./review.js";
+import { checkCoverage, exportChecks } from "./checkCoverage.js";
 
 const number = (x) => (Number.isFinite(x) && x >= 0 ? x : null);
 const choice = (x, values) => (values.includes(x) ? x : "Unknown");
@@ -12,24 +13,12 @@ const kinds = [
   "Server errors",
   "Slow responses",
 ];
-const phases = [
-  "queued",
-  "running",
-  "done",
-  "review",
-  "empty",
-  "failed",
-  "stopped",
-  "skipped",
-  "limited",
-];
-const labels = checks.map((x) => x.label);
-
 // Keep explicit projections at the download boundary, even if the caller adds evidence.
 export function report(data, review, offline = false) {
   const scan = data.current;
   return {
     formatVersion: 2,
+    scanWindow: coverage(data, offline),
     mode: choice(data.mode, [
       "PostgreSQL",
       "Simulation",
@@ -38,9 +27,10 @@ export function report(data, review, offline = false) {
       "Local capture",
     ]),
     snapshotOffline: Boolean(offline),
-    health: health(data).map(({ label, state }) => ({ label, state })),
+    health: health(data, Date.now()/1000, offline).map(({ label, state }) => ({ label, state })),
     latestReview: review
       ? {
+          window: reviewWindow(review),
           end: number(review.end),
           minutes: number(review.minutes),
           simulation: Boolean(review.simulation),
@@ -49,15 +39,8 @@ export function report(data, review, offline = false) {
           total: number(review.total),
           review: number(review.review),
           gaps: number(review.gaps),
-          checks: review.checks.map((x) => ({
-            label: choice(x.label, labels),
-            phase: choice(x.phase, phases),
-            hits: number(x.hits),
-            limited: Boolean(x.limited),
-            reasons: ["unknown_clients","invalid_records","missing_policy","service_unavailable","check_failed"].filter(
-              (code) => Array.isArray(x.reasons) && x.reasons.includes(code),
-            ),
-          })),
+          coverage: checkCoverage(review.checks),
+          checks: exportChecks(review.checks),
         }
       : null,
     generated: new Date().toISOString(),

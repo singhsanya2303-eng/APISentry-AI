@@ -28,6 +28,21 @@ def main():
             ).strip()
         else:
             workspace["dsn"] = getpass("Read-only psycopg DSN: ").strip()
+        if ask("Check traffic permissions now without reading traffic rows?"):
+            from db_access import inspect_access
+
+            try:
+                issues = inspect_access(workspace["dsn"], "capture_project" in workspace)
+            except Exception:
+                raise SystemExit(
+                    "Permission check unavailable. Check connection, TLS and migrations. "
+                    "No changes written."
+                ) from None
+            if issues:
+                raise SystemExit(
+                    "\n".join(issues) + "\nSee HOSTING.md. No changes written."
+                )
+            print("Traffic permissions match. Verify workspace isolation separately.")
         if ask(
             "Enable manual reviews and scheduled trend and clustering jobs on this workspace's HTTPS API?"
         ):

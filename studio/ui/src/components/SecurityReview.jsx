@@ -1,3 +1,4 @@
+import {checkCoverage, exportChecks, guidance} from "../services/checkCoverage.js";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Download, Play, ScanLine, Square } from "lucide-react";
 
@@ -44,14 +45,10 @@ function saveReport(run, rows) {
     mode: run.simulation
       ? "Synthetic demonstration data"
       : "Advisory. Findings can overlap. Missing results do not imply safety.",
-    checks: rows.map(({ label, phase, note, hits, limited }) => ({
-      label,
-      phase,
-      note,
-      hits,
-      limited,
-    })),
+    coverage: checkCoverage(rows),
+    checks: exportChecks(rows),
   };
+  if (window.studioSave) return window.studioSave(report);
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
   );
@@ -208,6 +205,7 @@ export default function SecurityReview({
     }
   }
   const count = (phase) => rows.filter((x) => x.phase === phase).length;
+  const coverage = checkCoverage(rows);
   const total = rows.length - count("skipped");
   const finished = rows.filter(
     (x) => !pending(x) && !["stopped", "skipped"].includes(x.phase),
@@ -370,6 +368,13 @@ export default function SecurityReview({
               </button>
             )}
           </div>
+          {!busy && <div className="sr-coverage" role="status">
+            <strong>{coverage.succeeded}/{coverage.total} checks returned full results</strong>
+            <p>{coverage.limited} limited · {coverage.empty} empty · {coverage.failed} failed · {coverage.stopped} stopped · {coverage.skipped} skipped</p>
+            {coverage.missingInputs.length > 0 && <p>Optional inputs missing — {coverage.missingInputs.join(", ")}. Add synthetic samples above and run again.</p>}
+            {coverage.failed + coverage.stopped + coverage.limited + coverage.empty > 0 &&
+              <p>Expand the affected checks for retry steps. A new run needs fresh optional samples.</p>}
+          </div>}
           <progress value={finished} max={total} aria-label="Checks finished" />
           <div className="sr-meta">
             <small>
@@ -399,6 +404,7 @@ export default function SecurityReview({
               </summary>
               <div className="sr-detail">
                 <p>{row.hint}</p>
+                {guidance(row) && <p>{guidance(row)}</p>}
                 <Evidence id={row.id} data={evidence[row.label]} />
               </div>
             </details>

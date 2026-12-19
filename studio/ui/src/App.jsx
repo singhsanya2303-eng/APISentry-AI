@@ -1,3 +1,6 @@
+import {dailyCsv, explain} from "./services/brief";
+import {coverage} from "./services/window.js";
+import {QuickStart,WindowStrip} from "./components/Guide";
 import { related } from "./services/insights.js";
 import { report as makeReport } from "./services/report.js";
 import { health } from "./services/health.js";
@@ -29,7 +32,7 @@ import {
   Printer,
 } from "lucide-react";
 import SecurityReview from "./components/SecurityReview";
-import { hosted, demo, authorize, call, reviewRequest } from "./client";
+import { hosted, demo, authorize, call, sessionVersion, reviewRequest } from "./client";
 import "./styles.css";
 const pages = [
   ["Overview", LayoutDashboard],
@@ -72,11 +75,13 @@ function Brand() {
 }
 function download(data, review, offline) {
   const report = makeReport(data, review, offline);
+  if (window.studioSave) return window.studioSave(report);
+  saveFile(JSON.stringify(report, null, 2), "application/json", ".json");
+}
+function saveFile(text, type, extension) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }),
-  );
-  a.download = "APISentry-" + Date.now() + ".json";
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = "APISentry-" + Date.now() + extension;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
@@ -143,7 +148,7 @@ function Chart({ scan }) {
           <g key={i}>
             {i % 3 === 0 && (
               <text x={x(i)} y="218" textAnchor="middle">
-                {15 - i}m ago
+                {new Date((scan.end-(15-i)*60)*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false})}
               </text>
             )}
             <rect
@@ -208,10 +213,19 @@ function Chart({ scan }) {
     </>
   );
 }
+function Trend({points,color}){
+  if (!points || points.length<2) return null;
+  const high=Math.max(1,...points);
+  const coords=points.map((v,i)=>[2+ i*88/(points.length-1),28-v*25/high]);
+  return <svg className={"trend "+color} viewBox="0 0 94 32" aria-hidden="true">
+    <path d={"M2 31 L"+coords.map(x=>x.join(" ")).join(" L")+" L90 31 Z"} fill="currentColor" opacity=".11"/>
+    <polyline points={coords.map(x=>x.join(",")).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
+  </svg>
+}
 function Overview({ d, go, inspect }) {
   const s = d.current;
   const cards = [
-    ["Requests", num(s?.count), "Last 15 minutes", Activity, "green"],
+    ["Requests", num(s?.count), "15-minute scan", Activity, "green",s?.series?.map(x=>x[0])],
     [
       "Unresolved",
       num(d.unresolved),
@@ -224,9 +238,9 @@ function Overview({ d, go, inspect }) {
       num(s?.errors),
       s?.count
         ? ((100 * s.errors) / s.count).toFixed(2) + "% of traffic"
-        : "No denominator",
+        : "No traffic",
       TriangleAlert,
-      "red",
+      "red",s?.series?.map(x=>x[1]),
     ],
     [
       "P95 latency",
@@ -239,7 +253,7 @@ function Overview({ d, go, inspect }) {
   return (
     <>
       <div className="cards">
-        {cards.map(([k, v, n, Icon, t]) => (
+        {cards.map(([k, v, n, Icon, t,points]) => (
           <section className="tile" key={k}>
             <div className="line">
               <b>{k}</b>
@@ -248,6 +262,7 @@ function Overview({ d, go, inspect }) {
               </span>
             </div>
             <strong>{v}</strong>
+            <Trend points={points} color={t}/>
             <small>{n}</small>
           </section>
         ))}
@@ -483,7 +498,7 @@ function Browse({ d, inspect, routes }) {
     </section>
   );
 }
-function History({ d }) {
+function History({ d, offline }) {
   const [audit, set] = useState(false);
   return (
     <section className="tablebox">
@@ -500,6 +515,16 @@ function History({ d }) {
       </div>
       {audit === "daily" ? (
         <>
+          <div className="dailyTools">
+            <div><strong>Daily traffic summary</strong>
+              <small>{d.mode === "Simulation" ? "Synthetic data" : "Workspace data"} · UTC · Up to 30 days</small>
+            </div>
+            <button disabled={!d.daily?.length} onClick={()=>{
+              const csv = dailyCsv(d.daily,d.mode==="Simulation",offline);
+              if (window.studioCsv) return window.studioCsv(csv);
+              saveFile(csv,"text/csv;charset=utf-8",".csv");
+            }}><Download size={16}/>Save CSV</button>
+          </div>
           <p className="pad">
             UTC scan dates · Peaks are the highest counts in any 15-minute scan.
             Overlapping windows are never summed. Gaps between scans are
@@ -584,6 +609,7 @@ function Readiness({ d }) {
   return (
     <section>
       <h2>Workspace health</h2>
+      {d.role!=="viewer" && <QuickStart d={d}/>}
       <p>
         Based on the latest snapshot. A successful scan only confirms access to
         the traffic source.
@@ -702,7 +728,7 @@ function Connections({ d }) {
     </>
   );
 }
-function Drawer({ item, close, update, viewer, busy }) {
+function Drawer({ item, close, update, viewer, busy,linked, inspect }) {
   const ref = useRef();
   useEffect(() => {
     ref.current.showModal();
@@ -725,7 +751,12 @@ function Drawer({ item, close, update, viewer, busy }) {
         {item.value} {item.unit}
       </h3>
       <code>{item.route}</code>
+      <section className="explain">
+        <strong>Why this was flagged</strong><p>{explain(item.kind)[0]}</p>
+        <strong>What to verify</strong><p>{explain(item.kind)[1]}</p>
+      </section>
       <p>{item.advice}</p>
+      {linked.length>0 && <div className="links"><small>Related in this scan</small>{linked.map(x=><button key={x.id} onClick={()=>inspect(x.id)}>{x.kind}<ChevronRight size={15}/></button>)}</div>}
       <p>
         First seen · {clock(item.first, true)}
         <br />
@@ -786,6 +817,7 @@ function App() {
     if (prev.current && alerts && important.some((i) => !prev.current.has(i))) {
       tell("New high priority incident. Review the incident list.");
       document.title = "New incident · APISentry";
+      if (window.studioAlerts && next.mode !== "Simulation" && !next.problem && coverage(next).status === "Live") window.studioAlerts("incident");
     }
     prev.current = new Set(important);
     set(next);
@@ -802,6 +834,9 @@ function App() {
       if (epoch.current === n) {
         if (e.status === 401 && hosted) {
           authorize("");
+          document.title = "APISentry";
+          if (window.studioAlerts) window.studioAlerts("off");
+          toggle(false);
           setSummary(null);
           set(null);
           prev.current = null;
@@ -820,8 +855,13 @@ function App() {
   }, []);
   useEffect(() => {
     if (!d || demo) return;
-    const id = setInterval(() => refresh(), 5000);
-    return () => clearInterval(id);
+    const poll = () => { if (!window.studioAlerts || !document.hidden) refresh(); };
+    const id = setInterval(poll, 5000);
+    window.addEventListener("studio-resume", poll);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("studio-resume", poll);
+    };
   }, [!!d, alerts]);
   useEffect(() => {
     if (!notice) return;
@@ -866,9 +906,11 @@ function App() {
             <button onClick={() => refresh(true)}>Retry</button>
           )}
           {error && <p role="alert">{error}</p>}
+          {hosted && <QuickStart/>}
         </section>
       </div>
     );
+  const info=coverage(d,Boolean(error));
   const s = d.current,
     chosen = d.incidents.find((x) => x.id === selection);
   async function action(state) {
@@ -927,7 +969,7 @@ function App() {
     error && error + " Last values may be stale.",
     d.problem,
     demo
-      ? "Offline preview · synthetic data only. Changes reset on reload."
+      ? (page===0 ? null : "Offline preview · synthetic data only. Changes reset on reload.")
       : simulation
         ? "Simulation · no live traffic or external notifications."
         : null,
@@ -942,7 +984,7 @@ function App() {
     d.interruptions?.uncovered > 0 && d.interruptions.uncovered + "s outside scan windows after downtime.",
     d.delivery?.some((x) => x.state === "uncertain" && x.count) && "Email receipt uncertain. Check workspace health.",
     d.total > 500 && "Showing the first 500 incidents.",
-    s?.count === 0 && "Empty window. Verify instrumentation.",
+    page!==0 && s?.count === 0 && "Empty window. Verify instrumentation.",
   ].filter(Boolean);
   const nav = (i) => {
     go(i);
@@ -988,11 +1030,12 @@ function App() {
           <div className="buttons">
             <Badge
               color={
-                d.problem || error ? "red" : simulation ? "amber" : "green"
+                ["Failed","Offline"].includes(info.status) ? "red" : info.status==="Live" && !info.partial ? "green" : "amber"
               }
             >
-              {d.mode}
+              <i className="dot"/> {info.status}{info.partial ? " · Partial" : ""}
             </Badge>
+            <span className="contextName">{d.name}</span>
             <span className="updated">Last scan · {clock(s?.end)}</span>
           </div>
           <div className="buttons">
@@ -1008,6 +1051,7 @@ function App() {
               aria-label="Tab alerts"
               title="New high-priority findings in this tab"
               onClick={() => {
+                if (window.studioAlerts && !simulation) window.studioAlerts(alerts ? "off" : "on");
                 toggle(!alerts);
                 tell(
                   alerts
@@ -1023,7 +1067,8 @@ function App() {
                 aria-label="Sign out"
                 onClick={() => {
                   authorize("");
-                  location.reload();
+                  if (window.studioExit) window.studioExit();
+                  else location.reload();
                 }}
               >
                 <LogOut size={17} />
@@ -1038,7 +1083,7 @@ function App() {
               <p>
                 {
                   [
-                    "Last 15 minutes · Traffic and authorization signals",
+                    "Traffic, access decisions and service health",
                     "Investigate, acknowledge and resolve signals.",
                     "Requests grouped by method and normalized route.",
                     "Analyze traffic and review findings without leaving Studio.",
@@ -1058,8 +1103,10 @@ function App() {
                     if (d.capture && !summary?.busy) {
                       lock(true);
                       try {
+                        const session = sessionVersion();
                         const wait = Math.max(0, (s?.end || 0) * 1000 + 5100 - Date.now());
                         if (wait) await new Promise(resolve => setTimeout(resolve, Math.min(wait, 5100)));
+                        if (session !== sessionVersion()) return;
                         const result = await call("/scan", {method:"POST"});
                         const latest = await refresh(true);
                         if (!result.ok || latest?.capture?.state !== "Connected" || !latest.current?.count) {
@@ -1096,18 +1143,23 @@ function App() {
               )}
             </div>
           </div>
+          <section className="paperContext">
+            <strong>APISentry · {d.mode==="Simulation" ? "Synthetic data" : "Workspace report"}</strong>
+            <div>{info.status} · {info.partial ? "Partial coverage" : "15-minute window"} · {info.endUTC || "No completed scan"}</div>
+          </section>
           {warnings.length > 0 && (
             <div role="status" className="warning">
               <TriangleAlert size={16} />
               {warnings.join(" ")}
             </div>
           )}
+          {page===0 && <WindowStrip d={d} info={info} go={nav} inspect={inspect} viewer={viewer}/>}
           {page === 0 && summary && !viewer && (
-            <section className="line">
+            <section className="line lastReview">
               <div>
                 <small>
                   Latest security review · {summary.minutes} min ·{" "}
-                  {clock(summary.end / 1000, true)}{" "}
+                  {clock(summary.end / 1000 - summary.minutes*60, true)} – {clock(summary.end/1000,true)}{" "}
                   {summary.simulation ? "· Demo" : ""}
                 </small>
                 <h2>
@@ -1125,28 +1177,6 @@ function App() {
               <button onClick={() => nav(3)}>View results</button>
             </section>
           )}
-          {page === 0 &&
-            !simulation &&
-            (error ||
-              health(d).some((x) =>
-                ["Failed", "Stale", "Waiting", "Empty", "Off"].includes(
-                  x.state,
-                ),
-              )) && (
-              <section>
-                <h2>Check workspace setup</h2>
-                <p>
-                  {error
-                    ? "Disconnected. Displaying the last saved snapshot."
-                    : health(d).find((x) =>
-                        ["Failed", "Stale", "Waiting", "Empty", "Off"].includes(
-                          x.state,
-                        ),
-                      )?.note}
-                </p>
-                <button onClick={() => nav(5)}>View workspace health</button>
-              </section>
-            )}
           {page === 1 && <Correlations d={d} inspect={inspect} />}
           {page === 0 && <Overview d={d} go={nav} inspect={inspect} />}
           {(page === 1 || page === 2) && (
@@ -1177,7 +1207,7 @@ function App() {
               )}
             </div>
           )}
-          {page === 4 && <History d={d} />}
+          {page === 4 && <History d={d} offline={Boolean(error) || Boolean(d.problem)} />}
           {page === 5 && <Connections d={d} />}
           <footer>
             {num(s?.missing)} object requests without stored identity · Findings
@@ -1188,6 +1218,8 @@ function App() {
       {chosen && (
         <Drawer
           item={chosen}
+          inspect={inspect}
+          linked={related(s?.findings || []).find(g=>g.some(x=>x.id===chosen.id))?.filter(x=>x.id!==chosen.id && d.incidents.some(i=>i.id===x.id)) || []}
           busy={busy}
           viewer={viewer}
           close={() => inspect("")}

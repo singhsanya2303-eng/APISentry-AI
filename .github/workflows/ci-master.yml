@@ -3,7 +3,7 @@ name: API Sentry source checks (master)
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [master, feature/batch11-integration]
   pull_request:
     branches: [master]
 
@@ -58,6 +58,19 @@ jobs:
           test -x "$PG_BIN/initdb"
           python scripts/verify_source.py --source-only
           python scripts/verify_postgres.py --load
+
+      - name: Verify temporary HTTPS proxy and PostgreSQL recovery
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          apt-get download caddy
+          dpkg-deb -x caddy_*.deb caddy-local
+          export PATH="$RUNNER_TEMP/caddy-local/usr/bin:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          PG_BIN=/usr/lib/postgresql/16/bin python scripts/verify_postgres.py --staging
+          python -m pip install cryptography==51.0.1
+          PG_BIN=/usr/lib/postgresql/16/bin python scripts/verify_postgres.py --sdk-staging --restore-drill
+          PG_BIN=/usr/lib/postgresql/16/bin python scripts/verify_postgres.py --sdk-staging --remote --restore-drill
 
       - name: Frontend tests
         run: node --test frontend/tests/*.test.js frontend/tests/*.test.mjs

@@ -16,6 +16,14 @@ def run(root):
     dsn = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://")
     assert dsn.endswith("/apisentry_gateb_retry") and "@127.0.0.1:" in dsn
     other = dsn.rsplit("/", 1)[0] + "/empty_trial"
+    from verify_roles import restricted
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    sources = [restricted(other, "first"), restricted(dsn, "second")]
+    for url, target in zip(sources, ("apisentry_gateb_retry", "empty_trial")):
+        with psycopg.connect(make_conninfo(url, dbname=target)) as db:
+            assert not db.execute(
+                "SELECT has_any_column_privilege('public.api_traffic_logs','SELECT,INSERT')"
+            ).fetchone()[0]
     tokens = [secrets.token_hex(32) for i in range(2)]
     config = {
         k: dict(
@@ -23,7 +31,7 @@ def run(root):
             keys={hashlib.sha256(token.encode()).hexdigest(): "analyst"},
             capture_project=k,
         )
-        for k, url, token in zip(["first", "second"], [other, dsn], tokens)
+        for k, url, token in zip(["first", "second"], sources, tokens)
     }
     try:
         validate(dict(config, second=dict(config["second"], capture_project="FIRST")))
@@ -158,6 +166,56 @@ def run(root):
         assert single.status_code == 200 and single.json()["analyzed_event_count"] == 1
     print(
         "Real BOLA 15-minute review windows: 1 after replay, 5 after access matrix",
+        flush=True,
+    )
+    from recovery import checked_copy, local_file
+    from manage import rotate
+    from operations import dispatch, enqueue
+    from unittest.mock import Mock
+
+    workspace = config["first"]
+    before = engine.snapshot()
+    with closing(engine.connect()) as history, history:
+        enqueue(
+            history,
+            ["webhook", "email"],
+            "first",
+            int(time.time()),
+            ["Policy mismatch"],
+        )
+    archive = root / "backup" / "first.sqlite3"
+    checked_copy(engine.file, archive, "first", workspace)
+    for private in (dsn, other, *sources, *(conninfo_to_dict(u)["password"] for u in sources), *tokens):
+        assert private.encode() not in archive.read_bytes()
+    restored = root / "restored"
+    checked_copy(
+        archive, local_file(restored, "first", workspace), "first", workspace, True
+    )
+    replacement = rotate(workspace, "analyst")
+    resumed = build(config, restored, workers=False)
+    with TestClient(resumed) as c:
+        assert (
+            c.get("/snapshot", headers={"X-Studio-Key": tokens[0]}).status_code == 401
+        )
+        after = c.get("/snapshot", headers={"X-Studio-Key": replacement}).json()
+        assert before["total"] == after["total"] > 0
+        assert (
+            before["incidents"] == after["incidents"]
+            and after["history"] == before["history"]
+        )
+        assert not c.get("/snapshot", headers={"X-Studio-Key": tokens[1]}).json()[
+            "history"
+        ]
+    sender = Mock()
+    dispatch(
+        resumed.state.tenants["first"][0],
+        {"email": {}, "webhook": {}},
+        int(time.time()) + 600,
+        sender,
+    )
+    sender.assert_not_called()
+    print(
+        "PostgreSQL workspace restored: incident/history match, prior key refused, no alert replay",
         flush=True,
     )
     second = gateway.state.tenants["second"][0]

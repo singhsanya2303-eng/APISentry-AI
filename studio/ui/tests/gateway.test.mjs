@@ -21,3 +21,23 @@ test("the seven calls agree on the exact cutoff sent to the gateway",async()=>{
   assert.deepEqual(body,{minutes:60,end});
  }
 });
+
+test("changing workspace discards delayed responses and invalidates queued reviews",async()=>{
+  const {authorize,call,reviewRequest}=await import("../src/client.js");
+  authorize("fixture-one");
+  let release;
+  let calls=0;
+  globalThis.fetch=async (_,opts)=>{
+    calls++;
+    assert.equal(opts.redirect,"error");
+    return {ok:true,json:()=>new Promise(resolve=>{release=resolve;})};
+  };
+  const queued=reviewRequest(false);
+  const pending=call("/snapshot");
+  await new Promise(resolve=>setTimeout(resolve,0));
+  authorize("fixture-two");
+  release({name:"one"});
+  await assert.rejects(pending,/Workspace changed/);
+  await assert.rejects(queued("/review/bola",{}),/Workspace changed/);
+  assert.equal(calls,1);
+});

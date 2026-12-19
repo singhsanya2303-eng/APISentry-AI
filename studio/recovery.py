@@ -27,6 +27,13 @@ def local_file(folder, name, workspace):
 
 
 def checked_copy(source, target, name, workspace, restore=False):
+    if target.parent.is_symlink() or source.parent.is_symlink():
+        raise ValueError("Use dedicated storage")
+    if any(
+        Path(str(target) + suffix).exists() or Path(str(target) + suffix).is_symlink()
+        for suffix in ("-wal", "-shm", "-journal")
+    ):
+        raise FileExistsError("Destination sidecar present")
     if target.exists() or target.is_symlink():
         raise FileExistsError("Destination already exists")
     if not source.is_file() or source.is_symlink():
@@ -55,11 +62,21 @@ def checked_copy(source, target, name, workspace, restore=False):
             ).fetchone():
                 raise ValueError("Unexpected history schema")
             config = dict(db.execute("SELECT k,v FROM config"))
+            if config.get("workspace") != name or (
+                not restore and "backup_workspace" in config
+            ):
+                raise ValueError("History workspace mismatch")
             if config.get("source", b"simulation") != expected:
                 raise ValueError("Source mismatch")
             if restore and config.get("backup_workspace") != name:
                 raise ValueError("Workspace mismatch")
             with db:
+                from monitor import protect_history
+
+                protect_history(db)
+                db.execute(
+                    "INSERT OR IGNORE INTO config VALUES('workspace',?)", (name,)
+                )
                 if restore:
                     db.execute("DELETE FROM config WHERE k='backup_workspace'")
                 else:
@@ -68,6 +85,9 @@ def checked_copy(source, target, name, workspace, restore=False):
                         (name,),
                     )
                 db.execute("DELETE FROM outbox WHERE status IN ('pending','sending')")
+                db.execute(
+                    "UPDATE outbox SET body='{}' WHERE status NOT IN ('pending','sending')"
+                )
             db.execute("VACUUM")
         # Hard link publishes the complete file without replacing an existing DB.
         os.link(temp, target)

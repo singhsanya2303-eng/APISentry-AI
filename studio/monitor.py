@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from studio_capture import route_segment
 
 WINDOW = 900
 CAP = 10000
@@ -46,10 +47,9 @@ RULES = {
     ),
 }
 IDENT = re.compile(r"(?:[0-9]+|[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12})")
-STATIC = re.compile(r"[a-zA-Z][a-zA-Z_-]{0,30}|v[0-9]{1,2}")
 
 
-def normalize(path):
+def normalize(path, key=None):
     parts = path.split("?")[0].split("#")[0].strip("/").split("/")
     route = []
     obj = None
@@ -59,7 +59,9 @@ def normalize(path):
             if i == len(parts) - 1 and i:
                 obj = part.lower()
         elif part:
-            route.append(part if STATIC.fullmatch(part) else "{value}")
+            route.append(
+                part if part in ("{id}", "{value}") else route_segment(part, key)
+            )
     return "/" + "/".join(route), obj
 
 
@@ -223,7 +225,7 @@ def analyze(rows, end, key):
         ):
             invalid += 1
             continue
-        normalized, obj = normalize(path)
+        normalized, obj = normalize(path, key)
         verb = (
             method
             if method in {"GET", "PUT", "POST", "PATCH", "DELETE", "OPTIONS", "HEAD"}
@@ -316,13 +318,63 @@ def analyze(rows, end, key):
     )
 
 
+def protect_history(db):
+    """Upgrade legacy route labels inside the transaction that opens the history."""
+    if db.execute("SELECT 1 FROM config WHERE k='private_routes_v1'").fetchone():
+        return
+    key = db.execute("SELECT v FROM config WHERE k='salt'").fetchone()[0]
+
+    def clean(route):
+        method, _, path = route.partition(" ")
+        return method + " " + normalize(path, key)[0]
+
+    for table, field, where in [
+        ("inventory", "route", ""),
+        ("daily_keys", "item", "WHERE category='route'"),
+    ]:
+        for rowid, label in db.execute(
+            f"SELECT rowid,{field} FROM {table} {where}"
+        ).fetchall():
+            redacted = clean(label)
+            if label != redacted:
+                db.execute(
+                    f"UPDATE OR REPLACE {table} SET {field}=? WHERE rowid=?",
+                    (redacted, rowid),
+                )
+    for table in ("runs", "incidents"):
+        for rowid, raw in db.execute(f"SELECT rowid,data FROM {table}").fetchall():
+            payload = json.loads(raw)
+            entries = (
+                [payload]
+                if table == "incidents"
+                else payload["routes"] + payload["findings"]
+            )
+            for entry in entries:
+                entry["route"] = clean(entry["route"])
+            db.execute(
+                f"UPDATE {table} SET data=? WHERE rowid=?", (json.dumps(payload), rowid)
+            )
+    db.execute("INSERT INTO config VALUES('private_routes_v1',1)")
+
+
 class Monitor:
     def __init__(self, file, source, workspace="Personal", channels=()):
         self.workspace = workspace
         self.channels = tuple(channels)
         self.file, self.source, self.lock = file, source, threading.Lock()
+        if Path(file).is_symlink():
+            raise ValueError("History must be a regular file")
+        if os.name == "posix":
+            fd = os.open(file, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            try:
+                if os.fstat(fd).st_nlink != 1:
+                    raise ValueError("Shared history file")
+                os.fchmod(fd, 0o600)
+            finally:
+                os.close(fd)
         self.problem = None
         self.last_attempt = 0
+        self.last_success = None
         with closing(self.connect()) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS scan_gaps(t INTEGER PRIMARY KEY, seconds INTEGER);
@@ -342,6 +394,7 @@ class Monitor:
                 "INSERT OR IGNORE INTO config VALUES('salt',?)",
                 (secrets.token_bytes(32),),
             )
+            protect_history(db)
             self.key = db.execute("SELECT v FROM config WHERE k='salt'").fetchone()[0]
 
             failure = db.execute(
@@ -437,12 +490,15 @@ class Monitor:
                 db.execute(
                     "DELETE FROM runs WHERE t NOT IN (SELECT t FROM runs ORDER BY t DESC LIMIT 120)"
                 )
+                db.execute("DELETE FROM runs WHERE t<?", (end - 30 * 86400,))
+                db.execute("DELETE FROM models WHERE t<?", (end - 7 * 86400,))
                 db.execute("DELETE FROM changes WHERE t<?", (end - 30 * 86400,))
                 db.execute(
                     "DELETE FROM incidents WHERE last<? AND state='Resolved'",
                     (end - 30 * 86400,),
                 )
             self.problem = None
+            self.last_success = end
             return True
         except Exception as exc:
             try:

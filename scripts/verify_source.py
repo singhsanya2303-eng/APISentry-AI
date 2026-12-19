@@ -21,6 +21,7 @@ def main():
 
     for rel in (
         "src/services/review.js",
+        "src/services/checkCoverage.js",
         "src/components/SecurityReview.css",
         "tests/securityReview.test.mjs",
     ):
