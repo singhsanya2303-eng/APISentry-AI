@@ -1,5 +1,7 @@
 # Owner Actions Required
 
+Updated 2026-12-19 after verification of candidate `208243c`: all nine PR checks passed. The existing 24-hour pilot remains active and incomplete; the actions below still require owner-controlled artifacts, approvals, or external evidence.
+
 1. **OWNER REQUIRED:** Provide the missing original `APISentry-B34-Source.zip` if its separate archive verification is still required; no checksum was inferred or fabricated.
 2. **OWNER REQUIRED:** Review owner-controlled signing identity, key recovery and update/rollback acceptance before any release signing or distribution.
 3. **OWNER REQUIRED:** Approve privacy notice, retention/deletion, support contact, store declarations and staged rollout evidence.
