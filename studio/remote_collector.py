@@ -18,6 +18,7 @@ from studio_capture import ROUTE_WORDS, initialize, location
 
 LIMIT = 128 * 1024
 BATCH = 100
+SQLITE_BUSY_TIMEOUT = 15
 
 
 def sha(data):
@@ -72,7 +73,7 @@ class Inbox:
                 raise ValueError("Receiver project already assigned")
 
     def connect(self):
-        return closing(sqlite3.connect(self.path.as_uri()+"?mode=rw", uri=True, timeout=3))
+        return closing(sqlite3.connect(self.path.as_uri()+"?mode=rw", uri=True, timeout=SQLITE_BUSY_TIMEOUT))
 
     def accept(self, rows):
         with self.connect() as db, db:
