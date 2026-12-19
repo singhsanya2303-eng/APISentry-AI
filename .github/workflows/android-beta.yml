@@ -58,7 +58,10 @@ jobs:
         env:
           ANDROID_SERIAL: emulator-5554
         run: |
-          printf 'no\n' | avdmanager create avd -n beta -k "system-images;android-35;google_apis;x86_64"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force -n beta -k "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/beta.avd"
+          test -s "$ANDROID_AVD_HOME/beta.ini"
           sudo setfacl -m u:"$(whoami)":rw /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd beta -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader &
           pid=$!
