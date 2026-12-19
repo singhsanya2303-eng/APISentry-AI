@@ -10,7 +10,7 @@ package="in.apisentry.studio.beta"
 def locate(text):
     deadline=time.monotonic()+90
     last_visible=[]
-    scrolled=False
+    scrolls=0
     while time.monotonic()<deadline:
         try:
             adb("shell","rm","-f","/sdcard/beta-screen.xml")
@@ -34,13 +34,16 @@ def locate(text):
                     continue
                 a,b,c,d=map(int,bounds)
                 return str((a+c)//2),str((b+d)//2)
-        if text=="Explore offline demo" and not scrolled and any("APISentry" in label for label in labels):
+        if text=="Explore offline demo" and scrolls<2 and (
+            any("Connect your workspace" in label for label in labels)
+            or (scrolls==0 and any("APISentry" in label for label in labels))
+        ):
             size=re.search(r"(\d+)x(\d+)",adb("shell","wm","size"))
             if not size:
                 raise AssertionError("Could not determine emulator display size")
             width,height=map(int,size.groups())
             adb("shell","input","swipe",str(width//2),str(height*7//8),str(width//2),str(height//4),"400")
-            scrolled=True
+            scrolls+=1
             continue
         time.sleep(1)
     raise AssertionError(f"{text}; visible nodes: {last_visible}")
