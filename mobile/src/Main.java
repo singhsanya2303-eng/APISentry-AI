@@ -20,6 +20,7 @@ public final class Main extends Activity {
     private Alerts alerts;
     private View cover;
     private boolean active;
+    private boolean pageRendered;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable expiry = () -> {
         if(session.locked()) show("home",null);
@@ -54,6 +55,7 @@ public final class Main extends Activity {
         cancelPrompt();
         alerts.reset();
         cover=null;
+        pageRendered=false;
         dispose();
         page = name;
         if (!name.equals("home")) {
@@ -86,7 +88,8 @@ public final class Main extends Activity {
                     v.postVisualStateCallback(SystemClock.uptimeMillis(), new WebView.VisualStateCallback() {
                         @Override public void onComplete(long requestId) {
                             if (v == web && v.isAttachedToWindow()) {
-                                v.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                                pageRendered=true;
+                                refreshAccessibility(v);
                             }
                         }
                     });
@@ -140,6 +143,12 @@ public final class Main extends Activity {
             view.loadDataWithBaseURL(origin==null ? "https://offline.invalid/" : origin+"/",
                 out.toString("UTF-8"),"text/html","UTF-8",null);
         }catch(IOException e){toast("Reinstall the complete application");}
+    }
+    private void refreshAccessibility(WebView view) {
+        if (view != web || !active || view.getVisibility() != View.VISIBLE) return;
+        view.requestFocus();
+        view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+        root.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
     }
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     @Override protected void onActivityResult(int id,int code,Intent data){
@@ -216,6 +225,10 @@ public final class Main extends Activity {
         super.onStart();
         active=true;
         if(session.expired(SystemClock.elapsedRealtime())) show("home",null);
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(pageRendered && web!=null) refreshAccessibility(web);
     }
     @Override protected void onDestroy(){
         session.clear(); cancelPrompt(); timer.removeCallbacks(expiry);
