@@ -63,7 +63,14 @@ def locate(text):
             scrolls+=1
             continue
         time.sleep(1)
-    raise AssertionError(f"{text}; visible nodes: {last_visible}; scrolls: {scrolls}")
+    errors=[
+        line for line in adb("logcat","-d","-t","500",timeout=15).splitlines()
+        if "chromium" in line.lower()
+        and any(marker in line.lower() for marker in ("error","exception","uncaught"))
+    ]
+    raise AssertionError(
+        f"{text}; visible nodes: {last_visible}; scrolls: {scrolls}; WebView errors: {errors[-12:]}"
+    )
 if "package:"+package in adb("shell","pm","list","packages",package).splitlines():
     raise SystemExit("Use a clean emulator. Existing installation left untouched.")
 if "Success" not in adb("install","--no-incremental","--no-streaming",str(Path(__file__).resolve().parents[1]/"out/APISentry-Beta.apk")):
