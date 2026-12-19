@@ -48,7 +48,7 @@ def locate(text):
                 return str((a+c)//2),str((b+d)//2)
         home_page=text=="Explore offline demo" and (
             any("Connect your workspace" in label for label in labels)
-            or (scrolls==0 and any("APISentry" in label for label in labels))
+            or any("APISentry" in label for label in labels)
         )
         demo_page=text=="Security overview" and any(
             "APISentry" in label and "Overview" in label for label in labels
