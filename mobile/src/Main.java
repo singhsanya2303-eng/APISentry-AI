@@ -35,7 +35,6 @@ public final class Main extends Activity {
         setContentView(root);
         CookieManager.getInstance().setAcceptCookie(false);
         alerts = new Alerts(this);
-        show("home", null);
     }
 
     private void dispose() {
@@ -201,7 +200,7 @@ public final class Main extends Activity {
     @Override protected void onStart(){
         super.onStart();
         active=true;
-        if(session.expired(SystemClock.elapsedRealtime())) show("home",null);
+        if(web==null || session.expired(SystemClock.elapsedRealtime())) show("home",null);
     }
     @Override protected void onDestroy(){
         session.clear(); cancelPrompt(); timer.removeCallbacks(expiry);
