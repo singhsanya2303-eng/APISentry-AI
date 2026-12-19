@@ -25,7 +25,7 @@
 - VERIFIED: disposable PostgreSQL 16 databases migrated to head; persistence suite: 12 passed; SDK bridge verified workspace isolation, replay, privacy, access decisions and history recovery.
 - BLOCKED: research suite: 145 passed, 10 skipped, 2 failed because private model bundle artifacts were absent.
 - VERIFIED: Android CI provisions command-line tools, platform 35, build tools, emulator and system image; hosted APK signing/package checks and emulator install/launch/demo/cancel/exit passed on the current PR head.
-- VERIFIED: code commit `208243caff75198493ff890f9b8309da01c92a3a` passed all nine current PR checks, including Studio Linux/Windows, Android, source/PostgreSQL/Docker/frontend checks, and the automatic Cloudflare Pages check. Push-triggered Android, Studio and source checks also passed on this commit.
+- VERIFIED: code commit `de685d4c990509f70f8b1c7638562265e0dc6c1b` passed all nine current PR checks, including Studio Linux/Windows, Android, source/PostgreSQL/Docker/frontend checks, and the automatic Cloudflare Pages check. Push-triggered Android, Studio and source checks also passed on this commit.
 
 ### Release decision
 - HOLD: `decision.json` remains the authoritative offline result.
@@ -34,11 +34,11 @@
 
 ### GitHub and stability status
 - VERIFIED: feature branch is pushed and pull request [#6](https://github.com/singhsanya2303-eng/APISentry-AI/pull/6) is open.
-- VERIFIED: fixes are pushed to `feature/batch11-integration` through `208243c`; all nine PR checks and the push-triggered workflow runs on this revision passed.
+- VERIFIED: fixes are pushed to `feature/batch11-integration` through `de685d4`; all nine PR checks and the push-triggered workflow runs on this revision passed.
 - IN PROGRESS: a 24-hour pilot process is running with private log `C:\Users\Prityush Pal\Desktop\APISentry-B34-Pilot-20261219.jsonl`.
-- VERIFIED: the existing pilot remains on PID 11348 and its original source, without restart or log mixing; at the log's 2026-12-19 17:25:07 local timestamp it had 55 genuine observations over 3,241 seconds, zero lost events, and no error-count mismatches. It correctly remains `incomplete` until its 24-hour duration and final bound summary are present.
+- VERIFIED: the existing pilot remains on PID 11348 and its original source, without restart or log mixing; at the log's 2026-12-19 17:54:07 local timestamp it had 84 genuine observations over 4,981 seconds, zero lost events, and no error-count mismatches. It correctly remains `incomplete` until its 24-hour duration and final bound summary are present.
 - VERIFIED: Docker Desktop was started via `docker desktop start`; the local Docker 29.9.2 engine responded.
 - VERIFIED: Android setup initially requested the removed legacy `tools` package; the workflow now installs current command-line/platform tools and SDK packages.
-- VERIFIED: Android emulator AVD creation/lookup uses one explicit `ANDROID_AVD_HOME`, passes the AVD path, and checks its config before launch. A push-only run on `68f99b9` failed to observe the demo heading after navigation while its paired PR run passed; `mobile/tests/device.py` now polls the visible hierarchy for up to 90 seconds, retries transient UIAutomator errors, and reports visible labels on timeout. Both push and PR emulator runs on `208243c` passed.
+- VERIFIED: Android emulator AVD creation/lookup uses one explicit `ANDROID_AVD_HOME`, passes the AVD path, and checks its config before launch. Intermittent UIAutomation runs showed only the app title instead of home-page controls; `mobile/tests/device.py` now polls the visible hierarchy for up to 90 seconds, retries transient UIAutomator errors, and reports visible labels on timeout. The WebView request policy now allows only the exact synthetic offline main frame (and the configured trusted origin) while continuing to block other requests. Both push and PR emulator runs on `de685d4` passed.
 - VERIFIED: Docker TLS failure was reproduced as a startup/host-port race in the test harness; dynamic loopback-only port publishing, TLS-verified readiness retries and container-log diagnostics were added. Local Docker TLS/recovery verification now passes.
 - VERIFIED: Windows first-scan failure was caused by sub-second event timestamps being excluded by an integer-truncated scan upper bound, compounded by asynchronous SDK persistence. A committed flush barrier now waits for SQLite commit, scans use a ceil-rounded exclusive boundary, and the original count/status assertion plus export privacy checks pass.
