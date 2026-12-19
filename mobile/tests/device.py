@@ -33,7 +33,7 @@ def locate(text):
                     continue
                 a,b,c,d=map(int,bounds)
                 return str((a+c)//2),str((b+d)//2)
-        if text=="Explore offline demo" and not scrolled and any("Connect your workspace" in label for label in labels):
+        if text=="Explore offline demo" and not scrolled and any("APISentry" in label for label in labels):
             size=re.search(r"(\d+)x(\d+)",adb("shell","wm","size"))
             if not size:
                 raise AssertionError("Could not determine emulator display size")
