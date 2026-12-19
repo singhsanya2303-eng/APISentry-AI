@@ -7,6 +7,17 @@ if not re.fullmatch(r"emulator-[0-9]+",serial):
 def adb(*args, timeout=90):
     return subprocess.check_output(["adb","-s",serial,*args],timeout=timeout,text=True)
 package="in.apisentry.studio.beta"
+def wait_for_foreground():
+    deadline=time.monotonic()+30
+    last_focus=""
+    while time.monotonic()<deadline:
+        windows=adb("shell","dumpsys","window","windows")
+        focus=next((line.strip() for line in windows.splitlines() if "mCurrentFocus" in line), "")
+        if package in focus:
+            return
+        last_focus=focus
+        time.sleep(1)
+    raise AssertionError(f"APISentry Activity did not become focused; current focus: {last_focus}")
 def locate(text):
     deadline=time.monotonic()+90
     last_visible=[]
@@ -53,6 +64,7 @@ if "Success" not in adb("install","--no-incremental","--no-streaming",str(Path(_
     raise SystemExit("Installation failed")
 try:
     adb("shell","am","start","-W","-n",package+"/dev.apisentry.Main")
+    wait_for_foreground()
     adb("shell","input","tap",*locate("Explore offline demo"))
     locate("Security overview")
     adb("shell","input","keyevent","4")
