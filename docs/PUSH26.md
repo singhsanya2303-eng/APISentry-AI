@@ -1,0 +1,9 @@
+# Optional provider adapter • excluded from beta
+
+No push service, endpoint, account or real device is connected. The APK supports in-app and foreground incident alerts only. The adapter is an offline integration boundary for a future trusted receiver. It is not imported by the hosted service or installed in its container.
+
+The five local tests use actual Studio webhook serialization with a mocked provider. A trusted receiver must select the workspace from an authenticated, preconfigured route, provision distinct signing secrets and verify the event before routing. Only a previously consenting device reference in the same workspace is eligible. Register only random opaque references to provider-side tokens. Do not put token values, signing keys or personal identifiers in the ledger. Keep the database in a restricted directory outside source control.
+
+The provider callback receives the device reference, a generic message and a stable event ID. Accepted, invalid and uncertain outcomes are separate. Invalid references are removed. Revocation blocks later claims, but cannot recall an in-flight message. Ambiguous outcomes require receipt reconciliation and are not blindly retried. Claims persist across restarts, with one-day retention on subsequent requests. Webhooks older than 30 minutes are rejected. Manual revocation must also remove the provider-side registration.
+
+To support background delivery later, require owner-approved provider setup, permission prompts, authenticated device registration and removal, isolated token storage, owner review, lock-screen privacy checks, offline expiry and a real locked-device receipt test. Test work profile switching and revocation while a message is queued. Change background_push in the beta review to true if this becomes part of the beta promise.

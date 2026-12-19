@@ -282,6 +282,16 @@ def test_demo_db_dir_rejects_outside_temp(monkeypatch):
         resolve_demo_db_dir()
 
 
+@pytest.mark.parametrize("foreign", [r"C:\Windows\demo", r"D:demo", r"\demo"])
+def test_demo_db_rejects_foreign_paths_from_temporary_checkout(monkeypatch, tmp_path, foreign):
+    from app.services.mitigation_demo_service import DemoGuardError, resolve_demo_db_dir
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("app.core.config.settings.MITIGATION_DEMO_DB_DIR", foreign)
+    with pytest.raises(DemoGuardError):
+        resolve_demo_db_dir()
+
+
 def test_demo_db_dir_accepts_temp_subdir(monkeypatch):
     import tempfile
     from pathlib import Path

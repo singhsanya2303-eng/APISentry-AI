@@ -1,0 +1,12 @@
+{
+  "workspaces": 4,
+  "concurrent_clients": 20,
+  "events_per_scan": 10000,
+  "requests": 1000,
+  "validated": 1000,
+  "requests_per_second": 331.8,
+  "snapshot_p50_ms": 52.4,
+  "snapshot_p95_ms": 91.2,
+  "snapshot_p99_ms": 110.9,
+  "mean_scan_ms": 69.4
+}

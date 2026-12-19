@@ -1,0 +1,107 @@
+{
+  "visibility_p95_ms": 24524.618,
+  "input": 12000,
+  "unique": 12000,
+  "captured": 12000,
+  "lost": 0,
+  "pending": 0,
+  "seconds": 120.44,
+  "client_p95_ms": 0.575,
+  "scan_p95_ms": 274.454,
+  "latest_event_age_p95_ms": 1487.514,
+  "peak_rss_kib": 81232,
+  "cpu_seconds": 6.182,
+  "pg_growth_bytes": 5963776,
+  "sqlite_bytes": 2478080,
+  "samples": [
+    [
+      10,
+      1000,
+      1000,
+      false,
+      83.26,
+      1300.01
+    ],
+    [
+      20,
+      2000,
+      2000,
+      false,
+      78.93,
+      1287.7
+    ],
+    [
+      30,
+      3000,
+      3000,
+      false,
+      106.34,
+      1318.77
+    ],
+    [
+      40,
+      4000,
+      4000,
+      false,
+      105.02,
+      1317.79
+    ],
+    [
+      70,
+      7000,
+      7000,
+      false,
+      274.45,
+      1487.51
+    ],
+    [
+      80,
+      8000,
+      8000,
+      false,
+      196.44,
+      1409.83
+    ],
+    [
+      90,
+      9000,
+      9000,
+      false,
+      175.53,
+      1389.92
+    ],
+    [
+      100,
+      10000,
+      10000,
+      false,
+      181.2,
+      1388.07
+    ],
+    [
+      110,
+      11000,
+      10000,
+      true,
+      198.41,
+      1416.46
+    ],
+    [
+      120,
+      12000,
+      10000,
+      true,
+      174.61,
+      1384.83
+    ]
+  ],
+  "sample_columns": [
+    "scheduled_second",
+    "database_eligible",
+    "analyzed",
+    "truncated",
+    "scan_ms",
+    "latest_event_age_ms"
+  ],
+  "profile": "Linux, PostgreSQL 16.2, 120 bursts of 100 in-process ASGI requests, 10s scans except 50s and 60s"
+}

@@ -1,0 +1,92 @@
+{
+  "labels": "synthetic reference",
+  "advisory": true,
+  "cases": 48,
+  "rules": {
+    "Policy mismatch": {
+      "TP": 3,
+      "TN": 3,
+      "FP": 1,
+      "FN": 2,
+      "precision": 0.75,
+      "recall": 0.6,
+      "false_alarms": [
+        "redacted error envelope with 200"
+      ],
+      "misses": [
+        "unrecorded known violation",
+        "Known denied success missing actor"
+      ]
+    },
+    "Object access": {
+      "TP": 2,
+      "TN": 7,
+      "FP": 1,
+      "FN": 2,
+      "precision": 0.6667,
+      "recall": 0.5,
+      "false_alarms": [
+        "legitimate export without policy"
+      ],
+      "misses": [
+        "known incident without identity",
+        "Two unapproved reads below series threshold"
+      ]
+    },
+    "Access denials": {
+      "TP": 3,
+      "TN": 2,
+      "FP": 1,
+      "FN": 1,
+      "precision": 0.75,
+      "recall": 0.75,
+      "false_alarms": [
+        "expired session retries"
+      ],
+      "misses": [
+        "missing peer incident"
+      ]
+    },
+    "Request burst": {
+      "TP": 1,
+      "TN": 2,
+      "FP": 1,
+      "FN": 2,
+      "precision": 0.5,
+      "recall": 0.3333,
+      "false_alarms": [
+        "approved import"
+      ],
+      "misses": [
+        "lower quota breached",
+        "Unapproved burst split across minute bins"
+      ]
+    },
+    "Server errors": {
+      "TP": 3,
+      "TN": 3,
+      "FP": 0,
+      "FN": 1,
+      "precision": 1.0,
+      "recall": 0.75,
+      "false_alarms": [],
+      "misses": [
+        "quiet endpoint outage"
+      ]
+    },
+    "Slow responses": {
+      "TP": 2,
+      "TN": 3,
+      "FP": 1,
+      "FN": 1,
+      "precision": 0.6667,
+      "recall": 0.6667,
+      "false_alarms": [
+        "expected batch latency"
+      ],
+      "misses": [
+        "interactive timeout"
+      ]
+    }
+  }
+}

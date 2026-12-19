@@ -1,0 +1,17 @@
+{
+    log default {
+        format filter {
+            wrap json
+            fields {
+                request>headers delete
+            }
+        }
+    }
+}
+{$STUDIO_DOMAIN} {
+    header Strict-Transport-Security "max-age=86400"
+    request_body {
+        max_size 256KB
+    }
+    reverse_proxy studio:8080
+}

@@ -1,0 +1,14 @@
+*
+!requirements-hosted.txt
+!hosted.py
+!monitor.py
+!operations.py
+!index.html
+!review_gateway.py
+
+!studio_capture.py
+!bridge.py
+
+!recovery.py
+!restore_fixture.py
+!remote_collector.py

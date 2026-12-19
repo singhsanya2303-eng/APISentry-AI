@@ -13,6 +13,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.orm import Session
 
+from pydantic import AwareDatetime
+from app.services.review_window import review_window
 from app.db.session import get_db
 
 logger = logging.getLogger("apisentry.api.rate_anomaly")
@@ -96,3 +98,19 @@ def analyze_rate_anomaly_traffic(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Rate anomaly analysis could not be completed.",
         ) from exc
+
+
+@router.get("/window")
+def review_rate_anomaly_window(
+    end_time: AwareDatetime,
+    minutes: int = Query(60, ge=1, le=1440),
+    db: Session = Depends(get_db),
+):
+    """Retrieve the requested interval before applying detector-specific rules."""
+    try:
+        return review_window(db, end_time, minutes, analyze_traffic_for_rate_anomaly)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Analysis unavailable (%s)", type(exc).__name__)
+        raise HTTPException(500, "Analysis unavailable.") from None

@@ -1,5 +1,29 @@
 # APISentry AI
 
+**Internal candidate B34 • HOLD** — [Beta 5 acceptance](docs/ACCEPTANCE34.md) · [Private relay and recovery](docs/REMOTE27.md) · [Distribution checklist](docs/DISTRIBUTION28.md) · [Pilot](docs/PILOT24.md)
+
+**Android Beta 02** • [Batch 10 verification](docs/BATCH10.md) and [installation guide](mobile/README.md)
+
+Batch 9 introduced the Android preview.
+
+**Batch 8** • [Private pilot evidence and rollback](docs/BATCH8.md)
+
+**v2.0 RC2** • [Batch 7 staging evidence and remaining checks](docs/BATCH7-RC2.md)
+
+**v2.0 RC1** • [Integration, local verification and outstanding release checks](docs/BATCH7.md)
+
+**v2.0** • [Guided setup, coverage and incident walkthrough](docs/BATCH6.md)
+
+**v1.9** • [Workspace isolation, key rotation and recovery](docs/BATCH5.md)
+
+**v1.8** • [Reliability tests, capacity limits and recovery](docs/BATCH4.md)
+
+**v1.7** • [Detection quality, signed decisions and measured limits](docs/BATCH3.md)
+
+**v1.6** • [SDK to hosted Studio setup, checks and recovery](docs/BATCH2.md)
+
+**Batch 1 • v1.5** — [Setup, verification and limitations](docs/BATCH1.md) · [Studio guide](studio/README.md) · [FastAPI SDK](studio/SDK.md). This checkout already includes Studio and the one-click API changes. Older reports document earlier revisions.
+
 ### Intelligent API Security Monitoring and Threat Detection System
 
 APISentry AI is an API security monitoring and threat detection platform designed to analyze API traffic, identify suspicious request patterns, and generate security insights through a web-based dashboard.
@@ -370,15 +394,17 @@ Contains project utility scripts.
 
 Install the following before running the project:
 
-- Python 3.10 or later.
-- Node.js and npm.
+- Python 3.12 for the verified backend environment.
+- Node.js 24 and npm.
 - PostgreSQL.
 - Git.
 
-### 1. Clone the Repository
+### 1. Use the extracted release or clone its base
+
+Skip cloning if you have the Batch 1 ZIP. This command retrieves the team baseline only. The GitHub default branch has a different history.
 
 ```bash
-git clone https://github.com/singhsanya2303-eng/APISentry-AI.git
+git clone --branch master https://github.com/singhsanya2303-eng/APISentry-AI.git
 ```
 
 Navigate to the project directory:
@@ -666,79 +692,14 @@ separately reviewed correction; do not use `downgrade` as a rollback mechanism.
 
 ## Testing
 
-Run the documented verification commands from the repository root unless a
-command explicitly states otherwise. No external database, server, or
-dependency installation is required for these checks.
+Use the [Batch 1 guide](docs/BATCH1.md) for commands and exact results. The source-only profile runs backend, migration, PostgreSQL and research checks without the separately distributed frozen HTTP classifier. The strict profile requires six verified files. No test should target an existing user database.
 
-### Backend Safe Suite
+Run both frontend test formats from the repository root.
 
-The backend uses Pytest. Run the supported safe suite from the repository root:
-
-```powershell
-.\.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider -q backend/tests --ignore=backend/tests/test_mitigation_policy_lifecycle_persistence.py --ignore=backend/tests/test_alembic_baseline.py
-```
-
-`backend/tests/test_mitigation_policy_lifecycle_persistence.py` is separately
-gated because it requires PostgreSQL persistence testing, and
-`backend/tests/test_alembic_baseline.py` is gated because it exercises revision
-history. Both are intentionally excluded from this safe command. Do not run
-them against a protected or unapproved database.
-
-The latest verified result for the safe suite is:
-
-```text
-1545 passed, 29 warnings in 122.78s
-```
-
-The warnings are dependency/deprecation warnings and did not indicate test
-failures. Local test success does not establish production readiness.
-
-### Research Suite
-
-Run the optional research suite from the repository root; invoking it from a
-nested directory is not supported because its fixture paths assume the
-repository root as the working directory:
-
-```powershell
-.\.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider -q research/tests
-```
-
-The latest verified result is:
-
-```text
-157 passed
-```
-
-### Frontend Checks
-
-Run frontend tests from the repository root:
-
-```powershell
-node --test frontend/tests/*.test.js
-```
-
-The latest verified result is:
-
-```text
-52 pass, 0 fail
-```
-
-Run lint checks from the repository root:
-
-```powershell
+```shell
+node --test frontend/tests/*.test.js frontend/tests/*.test.mjs
 npm --prefix frontend run lint
 ```
-
-A production build was also verified successfully in a unique temporary output
-directory outside the repository:
-
-```powershell
-npm --prefix frontend run build -- --outDir <unique-external-temp-directory>
-```
-
-Do not use `--emptyOutDir` for that external-output verification. The build
-check confirms that production assets can be generated; it does not mean
-`frontend/dist` was regenerated or modified in the contribution.
 
 ### Release candidate documentation
 
