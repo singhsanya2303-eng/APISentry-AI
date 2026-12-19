@@ -83,9 +83,11 @@ public final class Main extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
             @Override public void onPageFinished(WebView v, String url) {
                 if (v == web) {
-                    v.postVisualStateCallback(SystemClock.uptimeMillis(), requestId -> {
-                        if (v == web && v.isAttachedToWindow()) {
-                            v.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                    v.postVisualStateCallback(SystemClock.uptimeMillis(), new WebView.VisualStateCallback() {
+                        @Override public void onComplete(long requestId) {
+                            if (v == web && v.isAttachedToWindow()) {
+                                v.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                            }
                         }
                     });
                 }
