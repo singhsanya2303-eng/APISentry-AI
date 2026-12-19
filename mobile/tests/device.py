@@ -13,6 +13,7 @@ def locate(text):
     scrolled=False
     while time.monotonic()<deadline:
         try:
+            adb("shell","rm","-f","/sdcard/beta-screen.xml")
             adb("shell","uiautomator","dump","/sdcard/beta-screen.xml",timeout=15)
             tree=ET.fromstring(adb("exec-out","cat","/sdcard/beta-screen.xml",timeout=15))
         except (ET.ParseError,subprocess.CalledProcessError,subprocess.TimeoutExpired):
