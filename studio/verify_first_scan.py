@@ -51,13 +51,21 @@ def verify():
                     )
                     assert studio_capture.flush(client.app)
                 engine.last_attempt = 0
-                page.get_by_role("button", name="Scan now").click()
+                with page.expect_response(
+                    lambda response: response.url.endswith("/snapshot")
+                    and response.status == 200
+                    and response.json().get("current", {}).get("count") == 1
+                ):
+                    page.get_by_role("button", name="Scan now").click()
                 page.get_by_text("Live", exact=True).first.wait_for()
                 with page.expect_download() as download:
                     page.get_by_role("button", name="Export", exact=True).click()
                 raw = download.value.path().read_text()
                 window = json.loads(raw)["scanWindow"]
-                assert window["requests"] == 1 and window["status"] == "Live"
+                assert window["requests"] == 1 and window["status"] == "Live", (
+                    "Dashboard export did not match the synchronized scan: "
+                    f"requests={window['requests']}, status={window['status']}"
+                )
                 assert "private-example" not in raw and "/orders" not in raw
                 browser.close()
         finally:
